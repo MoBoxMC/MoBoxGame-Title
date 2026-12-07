@@ -34,8 +34,13 @@ jobs:
         run: |
           chmod +x mvnw
           ./mvnw -B clean verify
-      - name: Verify JAR contents and Java 8 bytecode
+      - name: Verify plugin-owned resource loading
         run: |
+          if grep -R -n -E 'ConfigTemplate|YamlConfigService' src/main/java; then
+            echo "MoBoxGame-Title must release resources through JavaPlugin#getResource"
+            exit 1
+          fi
+      - name: Verify JAR contents and Java 8 bytecode        run: |
           test -f target/MoBoxGame-Title.jar
           jar tf target/MoBoxGame-Title.jar | grep -qx 'plugin.yml'
           jar tf target/MoBoxGame-Title.jar | grep -qx 'moboxgame/title/config.yml'

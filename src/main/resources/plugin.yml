@@ -1,6 +1,6 @@
 name: MoBoxGame-Title
 main: org.moboxmc.MoBoxGame.Title.MoBoxGameTitle
-version: 0.1.0
+version: 0.1.1
 author: MoBoxMC
 description: MoBoxGame 跨服头衔选择与展示插件
 website: https://github.com/MoBoxMC/MoBoxGame-Title

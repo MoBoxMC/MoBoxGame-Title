@@ -9,10 +9,7 @@ import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.moboxmc.MoBoxGame.Lib.API.LibApi;
 import org.moboxmc.MoBoxGame.Lib.Config.Config;
-import org.moboxmc.MoBoxGame.Lib.Config.ConfigException;
-import org.moboxmc.MoBoxGame.Lib.Config.ConfigTemplate;
 import org.moboxmc.MoBoxGame.Lib.Config.YamlConfig;
-import org.moboxmc.MoBoxGame.Lib.Config.YamlConfigService;
 import org.moboxmc.MoBoxGame.Lib.Message.ColorCode;
 import org.moboxmc.MoBoxGame.Lib.Message.MessageService;
 import org.moboxmc.MoBoxGame.Lib.Message.YamlMessageService;
@@ -21,6 +18,8 @@ import org.moboxmc.MoBoxGame.Title.API.TitleApi;
 import org.moboxmc.MoBoxGame.Title.Command.TitleAdminCommand;
 import org.moboxmc.MoBoxGame.Title.Command.TitlesCommand;
 import org.moboxmc.MoBoxGame.Title.Config.DatabaseSettings;
+import org.moboxmc.MoBoxGame.Title.Config.PluginConfigService;
+import org.moboxmc.MoBoxGame.Title.Config.PluginResourceService;
 import org.moboxmc.MoBoxGame.Title.Config.TitleSettings;
 import org.moboxmc.MoBoxGame.Title.Database.Database;
 import org.moboxmc.MoBoxGame.Title.Database.TitleRepository;
@@ -34,7 +33,6 @@ import org.moboxmc.MoBoxGame.Title.Service.TitleServiceImpl;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -50,7 +48,8 @@ public final class MoBoxGameTitle extends JavaPlugin {
     private static final String MYSQL_RESOURCE = "moboxgame/title/mysql.yml";
     private static final String SCHEMA_RESOURCE = "moboxgame/title/schema.sql";
 
-    private YamlConfigService configService;
+    private PluginConfigService configService;
+    private PluginResourceService resourceService;
     private LibApi lib;
     private LibLogger logger;
     private volatile TitleSettings settings;
@@ -71,13 +70,12 @@ public final class MoBoxGameTitle extends JavaPlugin {
                 throw new IllegalStateException("MoBoxGame-Lib 共享插件未提供已启动的 LibApi");
             }
             logger = lib.getPlatform().getLogger();
-            prepareTemplates();
-            configService = new YamlConfigService(getDataFolder().toPath(),CONFIG_RESOURCE,MESSAGES_RESOURCE);
+            resourceService = new PluginResourceService(this);
+            configService = new PluginConfigService(resourceService,CONFIG_RESOURCE,MESSAGES_RESOURCE);
             settings = TitleSettings.load(configService.getConfig());
             messages = new YamlMessageService(configService.getMessages());
+            prepareStorageTemplates(settings);
             Path mysqlPath = resolveDataFile(settings.getStorageFile(),"mysql.yml");
-            ConfigTemplate.copyIfMissing(mysqlPath,MYSQL_RESOURCE);
-            ConfigTemplate.copyIfMissing(getDataFolder().toPath().resolve("schema.sql"),SCHEMA_RESOURCE);
             DatabaseSettings databaseSettings = DatabaseSettings.load(new YamlConfig(mysqlPath));
             database = new Database(databaseSettings,logger);
             repository = new TitleRepository(database);
@@ -126,6 +124,7 @@ public final class MoBoxGameTitle extends JavaPlugin {
         repository = null;
         menuService = null;
         configService = null;
+        resourceService = null;
         lib = null;
         messages = null;
         logger = null;
@@ -138,9 +137,8 @@ public final class MoBoxGameTitle extends JavaPlugin {
         configService.reload();
         TitleSettings newSettings = TitleSettings.load(configService.getConfig());
         MessageService newMessages = new YamlMessageService(configService.getMessages());
+        prepareStorageTemplates(newSettings);
         Path mysqlPath = resolveDataFile(newSettings.getStorageFile(),"mysql.yml");
-        ConfigTemplate.copyIfMissing(mysqlPath,MYSQL_RESOURCE);
-        ConfigTemplate.copyIfMissing(getDataFolder().toPath().resolve("schema.sql"),SCHEMA_RESOURCE);
         if (!database.getSettings().getJdbcUrl().equals(
                 DatabaseSettings.load(new YamlConfig(mysqlPath)).getJdbcUrl())) {
             logger.warn("mysql.yml 连接参数已变化，本次热重载不会切换连接，请重启服务器生效");
@@ -165,26 +163,15 @@ public final class MoBoxGameTitle extends JavaPlugin {
         }
     }
 
-    private void prepareTemplates() throws Exception {
-        Path dataDirectory = getDataFolder().toPath().toAbsolutePath().normalize();
-        Files.createDirectories(dataDirectory);
-        ConfigTemplate.copyIfMissing(dataDirectory.resolve("config.yml"),CONFIG_RESOURCE);
-        YamlConfig localConfig = new YamlConfig(dataDirectory.resolve("config.yml"));
-        String messagesFile = localConfig.getString("messages.file","messages.yml");
-        String storageFile = localConfig.getString("storage.file","mysql.yml");
-        ConfigTemplate.copyIfMissing(resolveDataFile(messagesFile,"messages.yml"),MESSAGES_RESOURCE);
-        ConfigTemplate.copyIfMissing(resolveDataFile(storageFile,"mysql.yml"),MYSQL_RESOURCE);
-        ConfigTemplate.copyIfMissing(dataDirectory.resolve("schema.sql"),SCHEMA_RESOURCE);
+    private void prepareStorageTemplates(TitleSettings currentSettings) throws Exception {
+        Path dataDirectory = resourceService.getDataDirectory();
+        resourceService.copyIfMissing(SCHEMA_RESOURCE,dataDirectory.resolve("schema.sql"));
+        Path mysqlPath = resolveDataFile(currentSettings.getStorageFile(),"mysql.yml");
+        resourceService.copyIfMissing(MYSQL_RESOURCE,mysqlPath);
     }
 
     private Path resolveDataFile(String fileName,String fallback) {
-        String value = fileName == null || fileName.trim().isEmpty() ? fallback : fileName.trim();
-        Path dataDirectory = getDataFolder().toPath().toAbsolutePath().normalize();
-        Path resolved = dataDirectory.resolve(value).normalize();
-        if (!resolved.startsWith(dataDirectory)) {
-            throw new ConfigException("文件必须位于插件数据目录内：" + value);
-        }
-        return resolved;
+        return resourceService.resolveDataFile(fileName,fallback);
     }
 
     private void registerCommand(String name,CommandExecutor executor,TabCompleter completer) {

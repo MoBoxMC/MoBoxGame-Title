@@ -1,11 +1,11 @@
 package org.moboxmc.MoBoxGame.Title;
 
 import org.junit.Test;
-import org.moboxmc.MoBoxGame.Lib.Config.Config;
-import org.moboxmc.MoBoxGame.Lib.Config.ConfigTemplate;
 import org.moboxmc.MoBoxGame.Lib.Config.YamlConfig;
-import org.moboxmc.MoBoxGame.Lib.Config.YamlConfigService;
+import org.moboxmc.MoBoxGame.Title.Config.PluginConfigService;
+import org.moboxmc.MoBoxGame.Title.Config.PluginResourceService;
 
+import java.io.InputStream;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -18,9 +18,14 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 /**
- * 插件描述、内置资源和首次释放测试。
+ * 插件描述、内置资源与插件自身资源释放测试。
  */
 public class TitleResourceTest {
+    private static final String CONFIG_RESOURCE = "moboxgame/title/config.yml";
+    private static final String MESSAGES_RESOURCE = "moboxgame/title/messages.yml";
+    private static final String MYSQL_RESOURCE = "moboxgame/title/mysql.yml";
+    private static final String SCHEMA_RESOURCE = "moboxgame/title/schema.sql";
+
     @Test
     public void pluginDescriptorDeclaresCommandsAndPermissions() throws Exception {
         YamlConfig plugin = new YamlConfig(resourcePath("plugin.yml"));
@@ -40,26 +45,73 @@ public class TitleResourceTest {
 
     @Test
     public void allReleaseResourcesExist() throws Exception {
-        assertNotNull(getClass().getClassLoader().getResource("moboxgame/title/config.yml"));
-        assertNotNull(getClass().getClassLoader().getResource("moboxgame/title/messages.yml"));
-        assertNotNull(getClass().getClassLoader().getResource("moboxgame/title/mysql.yml"));
-        assertNotNull(getClass().getClassLoader().getResource("moboxgame/title/schema.sql"));
+        assertNotNull(getClass().getClassLoader().getResource(CONFIG_RESOURCE));
+        assertNotNull(getClass().getClassLoader().getResource(MESSAGES_RESOURCE));
+        assertNotNull(getClass().getClassLoader().getResource(MYSQL_RESOURCE));
+        assertNotNull(getClass().getClassLoader().getResource(SCHEMA_RESOURCE));
     }
 
     @Test
-    public void firstReleaseDoesNotOverwriteExistingFile() throws Exception {
-        Path directory = Files.createTempDirectory("moboxgame-title-resource-");
-        Path config = directory.resolve("config.yml");
+    public void firstStartReleasesAllResourcesWithoutExistingDataDirectory() throws Exception {
+        Path parent = Files.createTempDirectory("moboxgame-title-first-start-");
+        Path dataDirectory = parent.resolve("plugins").resolve("MoBoxGame-Title");
         try {
-            Files.write(config,"custom-key: true\n".getBytes(StandardCharsets.UTF_8));
-            boolean copied = ConfigTemplate.copyIfMissing(config,"moboxgame/title/config.yml");
-            assertFalse(copied);
-            String text = new String(Files.readAllBytes(config),StandardCharsets.UTF_8);
-            assertTrue(text.contains("custom-key"));
-            assertFalse(text.contains("config-version"));
+            assertFalse(Files.exists(dataDirectory));
+            PluginResourceService resources = resources(dataDirectory);
+            PluginConfigService configService = new PluginConfigService(resources,
+                    CONFIG_RESOURCE,MESSAGES_RESOURCE);
+            resources.copyIfMissing(MYSQL_RESOURCE,dataDirectory.resolve("mysql.yml"));
+            resources.copyIfMissing(SCHEMA_RESOURCE,dataDirectory.resolve("schema.sql"));
+
+            assertTrue(Files.isRegularFile(dataDirectory.resolve("config.yml")));
+            assertTrue(Files.isRegularFile(dataDirectory.resolve("messages.yml")));
+            assertTrue(Files.isRegularFile(dataDirectory.resolve("mysql.yml")));
+            assertTrue(Files.isRegularFile(dataDirectory.resolve("schema.sql")));
+            assertEquals(1,configService.getConfig().getInt("config-version",-1));
+            assertTrue(configService.getMessages().contains("menu.title"));
+            assertTrue(Files.size(dataDirectory.resolve("schema.sql")) > 0L);
         } finally {
-            Files.deleteIfExists(config);
-            Files.deleteIfExists(directory);
+            deleteTree(parent);
+        }
+    }
+
+    @Test
+    public void prepopulatedResourcesAreNeverOverwritten() throws Exception {
+        Path dataDirectory = Files.createTempDirectory("moboxgame-title-prepopulated-");
+        try {
+            Files.createDirectories(dataDirectory);
+            String configText = "config-version: 1\nmessages:\n  file: \"messages.yml\"\n";
+            String messagesText = "prefix: \"custom\"\n";
+            String mysqlText = "custom-mysql: true\n";
+            String schemaText = "-- custom schema\n";
+            Files.write(dataDirectory.resolve("config.yml"),configText.getBytes(StandardCharsets.UTF_8));
+            Files.write(dataDirectory.resolve("messages.yml"),messagesText.getBytes(StandardCharsets.UTF_8));
+            Files.write(dataDirectory.resolve("mysql.yml"),mysqlText.getBytes(StandardCharsets.UTF_8));
+            Files.write(dataDirectory.resolve("schema.sql"),schemaText.getBytes(StandardCharsets.UTF_8));
+
+            PluginResourceService resources = resources(dataDirectory);
+            boolean configCopied = resources.copyIfMissing(CONFIG_RESOURCE,
+                    dataDirectory.resolve("config.yml"));
+            boolean messagesCopied = resources.copyIfMissing(MESSAGES_RESOURCE,
+                    dataDirectory.resolve("messages.yml"));
+            boolean mysqlCopied = resources.copyIfMissing(MYSQL_RESOURCE,
+                    dataDirectory.resolve("mysql.yml"));
+            boolean schemaCopied = resources.copyIfMissing(SCHEMA_RESOURCE,
+                    dataDirectory.resolve("schema.sql"));
+            PluginConfigService configService = new PluginConfigService(resources,
+                    CONFIG_RESOURCE,MESSAGES_RESOURCE);
+
+            assertFalse(configCopied);
+            assertFalse(messagesCopied);
+            assertFalse(mysqlCopied);
+            assertFalse(schemaCopied);
+            assertEquals(configText,read(dataDirectory.resolve("config.yml")));
+            assertEquals(messagesText,read(dataDirectory.resolve("messages.yml")));
+            assertEquals(mysqlText,read(dataDirectory.resolve("mysql.yml")));
+            assertEquals(schemaText,read(dataDirectory.resolve("schema.sql")));
+            assertEquals("custom",configService.getMessages().getString("prefix",""));
+        } finally {
+            deleteTree(dataDirectory);
         }
     }
 
@@ -67,23 +119,29 @@ public class TitleResourceTest {
     public void unknownKeysRemainAfterConfigReload() throws Exception {
         Path directory = Files.createTempDirectory("moboxgame-title-reload-");
         try {
-            YamlConfigService service = new YamlConfigService(directory,
-                    "moboxgame/title/config.yml","moboxgame/title/messages.yml");
-            Config config = service.getConfig();
-            assertTrue(config.contains("titles.admin"));
+            PluginResourceService resources = resources(directory);
+            PluginConfigService service = new PluginConfigService(resources,
+                    CONFIG_RESOURCE,MESSAGES_RESOURCE);
+            assertTrue(service.getConfig().contains("titles.admin"));
             Path configPath = directory.resolve("config.yml");
-            String original = new String(Files.readAllBytes(configPath),StandardCharsets.UTF_8);
+            String original = read(configPath);
             Files.write(configPath,(original + "\nunknown-custom-key: \"keep-me\"\n")
                     .getBytes(StandardCharsets.UTF_8));
             service.reload();
             assertEquals("keep-me",service.getConfig().getString("unknown-custom-key",""));
-            assertTrue(new String(Files.readAllBytes(configPath),StandardCharsets.UTF_8)
-                    .contains("unknown-custom-key"));
+            assertTrue(read(configPath).contains("unknown-custom-key"));
         } finally {
-            delete(directory.resolve("config.yml"));
-            delete(directory.resolve("messages.yml"));
-            delete(directory);
+            deleteTree(directory);
         }
+    }
+
+    private PluginResourceService resources(Path dataDirectory) {
+        return new PluginResourceService(dataDirectory,new PluginResourceService.ResourceProvider() {
+            @Override
+            public InputStream open(String resourcePath) {
+                return getClass().getClassLoader().getResourceAsStream(resourcePath);
+            }
+        });
     }
 
     private Path resourcePath(String resource) throws Exception {
@@ -92,7 +150,22 @@ public class TitleResourceTest {
         return Paths.get(url.toURI());
     }
 
-    private void delete(Path path) throws Exception {
-        Files.deleteIfExists(path);
+    private String read(Path path) throws Exception {
+        return new String(Files.readAllBytes(path),StandardCharsets.UTF_8);
+    }
+
+    private void deleteTree(Path root) throws Exception {
+        if (root == null || !Files.exists(root)) {
+            return;
+        }
+        if (Files.isDirectory(root)) {
+            java.io.File[] files = root.toFile().listFiles();
+            if (files != null) {
+                for (java.io.File file : files) {
+                    deleteTree(file.toPath());
+                }
+            }
+        }
+        Files.deleteIfExists(root);
     }
 }
