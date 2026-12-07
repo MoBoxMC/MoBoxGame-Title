@@ -1,0 +1,194 @@
+# MoBoxGame-Title 主配置模板
+# 本文件首次启动时释放到 plugins/MoBoxGame-Title/config.yml。
+# 插件只读取配置，不会重写本文件，因此可以放心保留自定义注释和未知配置项。
+# 修改普通配置后执行 /titleadmin reload；MySQL 连接参数修改后需要重启服务器。
+
+# 配置结构版本号。当前版本固定为 1。
+config-version: 1
+
+# 消息文件，相对于插件数据目录。
+messages:
+  file: "messages.yml"
+
+# MySQL 配置文件，相对于插件数据目录。
+# 数据库密码只放在 mysql.yml，不会写入日志。
+storage:
+  file: "mysql.yml"
+
+# 玩家没有持久化记录或记录失效时使用的头衔。
+# 该头衔必须存在，并且建议设置 always-unlocked: true。
+default-title: "player"
+
+# 玩家头衔跨服缓存与异步写入。
+refresh:
+  # 在线玩家跨服选择同步周期，单位秒。设为 0 表示关闭周期同步。
+  online-cache-seconds: 30
+
+  # MySQL 初始化失败后的重试周期，单位秒。
+  database-retry-seconds: 30
+
+  # 未成功写入记录的重试周期，单位秒。
+  dirty-flush-seconds: 15
+
+  # 玩家下线后保留内存缓存的时间，单位秒。
+  cache-retention-seconds: 300
+
+# 玩家展示。
+display:
+  # 是否把当前头衔写入 Bukkit Player#setDisplayName。
+  # 这会影响使用显示名的聊天插件，但不会主动改写其他插件的聊天格式。
+  apply-display-name: true
+
+  # 是否同时写入玩家列表名称。
+  # 安装 MoBoxGame-Tab 或其他 Tab 插件时建议关闭，避免多个插件互相覆盖。
+  apply-player-list-name: false
+
+# 菜单设置。
+menu:
+  # 菜单大小，必须是 9 的倍数，范围 9-54。
+  size: 54
+
+  # 关闭按钮位置，槽位从 0 开始。
+  close-slot: 49
+
+  # 关闭按钮物品。
+  close-material: "BARRIER"
+  close-data: 0
+
+  # 已解锁但未选中的头衔是否保留头衔定义中的物品外观。
+  # false 时统一使用 unlocked-fallback-material。
+  keep-title-material: true
+  unlocked-fallback-material: "PAPER"
+  unlocked-fallback-data: 0
+
+  # 锁定头衔统一使用的物品。
+  locked-material: "STAINED_GLASS_PANE"
+  locked-data: 8
+
+  # 当前选中头衔使用的物品。
+  selected-material: "EMERALD"
+  selected-data: 0
+
+# 头衔定义。
+# 键名是头衔 ID，只能包含字母、数字、下划线和短横线，最长 32 个字符。
+# 每个头衔支持：
+#   display-name       无颜色显示名，用于 %moboxgame_title% 和 API
+#   prefix             带颜色前缀，用于 %moboxgame_title_colored% 和显示名
+#   color              菜单与回退展示使用的颜色代码
+#   group              LuckPerms 组名；留空表示不按组解锁
+#   permission         LuckPerms 权限节点；留空表示不按节点解锁
+#   priority           显示优先级，数值越大越靠前；选中失效时回退到最高可用项
+#   always-unlocked    是否所有玩家始终解锁
+#   source             来源说明，显示在菜单中
+#   material/data      菜单物品；Material 名称遵循 Spigot 1.8.8
+# group 与 permission 同时配置时，任一条件命中即解锁。
+titles:
+  player:
+    display-name: "玩家"
+    prefix: "&a[玩家] "
+    color: "&a"
+    group: ""
+    permission: ""
+    priority: 0
+    always-unlocked: true
+    source: "默认头衔"
+    material: "WOOL"
+    data: 5
+
+  vip:
+    display-name: "VIP"
+    prefix: "&9[VIP] "
+    color: "&9"
+    group: "vip"
+    permission: "moboxgame.title.vip"
+    priority: 100
+    always-unlocked: false
+    source: "VIP 权限组"
+    material: "WOOL"
+    data: 3
+
+  vip_plus:
+    display-name: "VIP+"
+    prefix: "&6[VIP+] "
+    color: "&6"
+    group: "vip+"
+    permission: "moboxgame.title.vip_plus"
+    priority: 200
+    always-unlocked: false
+    source: "VIP+ 权限组"
+    material: "WOOL"
+    data: 4
+
+  svip:
+    display-name: "SVIP"
+    prefix: "&c[SVIP] "
+    color: "&c"
+    group: "svip"
+    permission: "moboxgame.title.svip"
+    priority: 300
+    always-unlocked: false
+    source: "SVIP 权限组"
+    material: "WOOL"
+    data: 1
+
+  svip_plus:
+    display-name: "SVIP+"
+    prefix: "&9[SVIP+] "
+    color: "&9"
+    group: "svip+"
+    permission: "moboxgame.title.svip_plus"
+    priority: 400
+    always-unlocked: false
+    source: "SVIP+ 权限组"
+    material: "WOOL"
+    data: 3
+
+  mvp:
+    display-name: "MVP"
+    prefix: "&6[MVP] "
+    color: "&6"
+    group: "mvp"
+    permission: "moboxgame.title.mvp"
+    priority: 500
+    always-unlocked: false
+    source: "MVP 权限组"
+    material: "WOOL"
+    data: 4
+
+  mvp_plus:
+    display-name: "MVP+"
+    prefix: "&6[MVP+] "
+    color: "&6"
+    group: "mvp+"
+    permission: "moboxgame.title.mvp_plus"
+    priority: 600
+    always-unlocked: false
+    source: "MVP+ 权限组"
+    material: "WOOL"
+    data: 4
+
+  admin:
+    display-name: "管理员"
+    prefix: "&c[管理员] "
+    color: "&c"
+    group: "admin"
+    permission: "moboxgame.title.rank.admin"
+    priority: 1000
+    always-unlocked: false
+    source: "管理员权限组或节点"
+    material: "REDSTONE"
+    data: 0
+
+# 可选插件接入。缺失任意插件都不会阻止本插件启动。
+integrations:
+  luckperms:
+    enabled: true
+
+  placeholder-api:
+    enabled: true
+
+  tab:
+    enabled: true
+    # 向 MoBoxGame-Tab 注册的占位符键。
+    # Tab 配置中可使用：{title}、{title_colored}、{title_id}、{title_source}、{title_priority}
+    placeholder-keys: true

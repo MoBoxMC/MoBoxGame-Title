@@ -1,0 +1,73 @@
+# MoBoxGame-Title 消息模板
+# 支持 & 颜色代码和 {name} 命名占位符。
+# 本文件首次启动时释放，后续不会覆盖。
+
+prefix: "&b[MoBoxGame] &r"
+
+general:
+  player-only: "&c该命令只能由玩家执行。"
+  no-permission: "&c你没有权限执行此操作。"
+  player-not-found: "&c找不到玩家：&f{player}"
+  invalid-argument: "&c参数不正确，请检查命令用法。"
+  database-pending: "&e跨服数据暂时不可用，选择已保存在本服缓存，稍后会自动重试。"
+  internal-error: "&c操作失败，请联系管理员查看控制台日志。"
+
+menu:
+  title: "&8头衔选择"
+  lore:
+    - "&7状态：&f{status}"
+    - "&7颜色：{color}{name}"
+    - "&7来源：&f{source}"
+    - "&7解锁条件：&f{requirement}"
+    - "&7优先级：&f{priority}"
+    - ""
+    - "{action}"
+  status-unlocked: "&a已解锁"
+  status-locked: "&c未解锁"
+  status-selected: "&a当前选中"
+  action-unlocked: "&e点击选择此头衔"
+  action-locked: "&c使用对应权限组或节点解锁"
+  action-selected: "&a当前正在使用"
+  close-name: "&c关闭"
+  close-lore:
+    - "&7点击关闭头衔菜单"
+  requirement-always: "所有玩家"
+  requirement-group: "LuckPerms 组 {group}"
+  requirement-permission: "权限节点 {permission}"
+  requirement-group-or-permission: "组 {group} 或权限节点 {permission}"
+  requirement-none: "无"
+  selected: "&a已切换到头衔 {title}"
+  already-selected: "&e你已经在使用头衔 {title}"
+  locked: "&c你尚未解锁头衔 {title}"
+
+command:
+  open-failed: "&c头衔菜单打开失败，请稍后重试。"
+  current: "&7当前头衔：{title}"
+  unlocked-count: "&7已解锁 &f{unlocked}&7/&f{total}&7 个头衔。"
+
+admin:
+  usage:
+    - "&b===== /titleadmin 管理命令 ====="
+    - "&f/titleadmin reload &7- 重载配置与消息"
+    - "&f/titleadmin status &7- 查看运行状态"
+    - "&f/titleadmin clear <玩家> &7- 清除玩家选择并恢复默认头衔"
+  reload-success: "&a头衔配置与消息已重新加载。"
+  reload-failed: "&c头衔配置重载失败，请检查控制台日志。"
+  clear-started: "&e正在清除玩家 &f{player} &e的头衔选择。"
+  clear-success: "&a已清除玩家 &f{player} &a的头衔选择并恢复默认头衔。"
+  clear-failed: "&c清除玩家 &f{player} &c的头衔选择失败，稍后会自动重试。"
+  status:
+    - "&b===== MoBoxGame-Title 状态 ====="
+    - "&7API 版本：&f{api_version}"
+    - "&7数据库：&f{database}"
+    - "&7缓存玩家：&f{cache}"
+    - "&7待写入：&f{dirty}"
+    - "&7LuckPerms：&f{luckperms}"
+    - "&7PlaceholderAPI：&f{papi}"
+    - "&7MoBoxGame-Tab：&f{tab}"
+    - "&7默认头衔：&f{default_title}"
+    - "&7头衔数量：&f{title_count}"
+  integration-connected: "&a已连接"
+  integration-missing: "&7未安装"
+  integration-disabled: "&7已关闭"
+  integration-unavailable: "&c不可用"

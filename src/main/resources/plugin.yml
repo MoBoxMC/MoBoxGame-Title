@@ -1,0 +1,62 @@
+name: MoBoxGame-Title
+main: org.moboxmc.MoBoxGame.Title.MoBoxGameTitle
+version: 0.1.0
+author: MoBoxMC
+description: MoBoxGame 跨服头衔选择与展示插件
+website: https://github.com/MoBoxMC/MoBoxGame-Title
+load: POSTWORLD
+depend: [MoBoxGame-Lib]
+softdepend: [LuckPerms, PlaceholderAPI, MoBoxGame-Tab, MoBoxGame-Points]
+
+commands:
+  titles:
+    description: 打开头衔选择菜单
+    usage: /titles
+    aliases: [title]
+  titleadmin:
+    description: 管理跨服头衔插件
+    usage: /titleadmin <reload|status|clear <玩家>>
+    aliases: [titlesadmin]
+    permission: moboxgame.title.admin
+
+permissions:
+  moboxgame.title.use:
+    description: 允许玩家打开头衔菜单并切换头衔
+    default: true
+  moboxgame.title.admin:
+    description: 允许使用全部 /titleadmin 管理命令
+    default: op
+    children:
+      moboxgame.title.admin.reload: true
+      moboxgame.title.admin.status: true
+      moboxgame.title.admin.clear: true
+  moboxgame.title.admin.reload:
+    description: 允许重载头衔配置与消息
+    default: op
+  moboxgame.title.admin.status:
+    description: 允许查看头衔插件运行状态
+    default: op
+  moboxgame.title.admin.clear:
+    description: 允许清除指定玩家的头衔选择
+    default: op
+  moboxgame.title.rank.admin:
+    description: 推荐授予管理员头衔的权限节点
+    default: false
+  moboxgame.title.vip:
+    description: 推荐授予 VIP 头衔的权限节点
+    default: false
+  moboxgame.title.vip_plus:
+    description: 推荐授予 VIP+ 头衔的权限节点
+    default: false
+  moboxgame.title.svip:
+    description: 推荐授予 SVIP 头衔的权限节点
+    default: false
+  moboxgame.title.svip_plus:
+    description: 推荐授予 SVIP+ 头衔的权限节点
+    default: false
+  moboxgame.title.mvp:
+    description: 推荐授予 MVP 头衔的权限节点
+    default: false
+  moboxgame.title.mvp_plus:
+    description: 推荐授予 MVP+ 头衔的权限节点
+    default: false
