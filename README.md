@@ -13,6 +13,7 @@ MoBoxGame 系列 Spigot 1.8.8 跨服头衔插件。玩家可以通过菜单选�
 - 提供 PlaceholderAPI 变量、MoBoxGame-Tab 头衔来源和 Bukkit ServicesManager 稳定 API。
 - 可配置是否把当前头衔写入聊天显示名；不会主动改写其他聊天插件的格式。
 - 可选按头衔配置粒子表现和药水 Buff，由每个服务器自己的 `config.yml` 独立开关。
+- 六个 VIP 等级头衔默认配置与称号颜色对应的少量头顶彩色尘埃粒子，开启粒子总开关后生效。
 - 仅当前选中头衔的粒子/Buff 生效，换称号立即切换，关闭功能或下线时清理本插件施加的效果。
 - 兼容 Spigot 1.8.8 与 Paper 26.3：粒子通过反射兼容新旧 API，菜单元数据材质自动映射为对应颜色物品。
 
@@ -106,7 +107,7 @@ lp group vip+ permission set moboxgame.title.vip_plus true
 
 ### 功能总开关
 
-粒子与 Buff 默认全部关闭。每台服务器读取自己的 `config.yml`，同一个 JAR 可以在不同服务器使用不同开关：
+粒子与 Buff 总开关默认全部关闭。新配置模板已经为 `vip`、`vip_plus`、`svip`、`svip_plus`、`mvp`、`mvp_plus` 写入头顶彩色粒子定义，但 `features.particles.enabled` 默认仍为 `false`；把大厅服或生存服的该开关设为 `true` 即可直接生效，无需修改头衔定义。每台服务器读取自己的 `config.yml`，同一个 JAR 可以在不同服务器使用不同开关：
 
 ```yaml
 features:
@@ -131,16 +132,18 @@ features:
 
 开关只在配置中设置，插件不会按服务器名或组名写死判断。
 
+升级已有配置时，插件不会覆盖原来的 `config.yml`。如果服务器里仍是 0.2.0 或更早的模板，需要手动把 `particles` 段加入对应 VIP 头衔，或参考下面的示例配置。
+
 ### 粒子与 Buff 示例
 
-下面的示例同时开启两项功能，并给 `vip_plus` 头衔配置粒子与 Buff：
+下面的示例开启粒子总开关，并给 `vip_plus` 头衔配置头顶彩色尘埃粒子和一个 Buff（Buff 总开关在示例中保持关闭，需要时再设为 `true`）：
 
 ```yaml
 features:
   particles:
     enabled: true
   buffs:
-    enabled: true
+    enabled: false
 
 titles:
   player:
@@ -168,11 +171,13 @@ titles:
     data: 4
     particles:
       enabled: true
-      type: "FLAME"
-      count: 8
-      spread: 0.35
-      speed: 0.01
-      y-offset: 1.0
+      type: "DUST"
+      color: "#F59E0B"
+      location: "head"
+      count: 3
+      spread: 0.2
+      speed: 0.0
+      y-offset: 2.1
       refresh-interval-seconds: 1
       self-only: false
       permission: ""
@@ -191,14 +196,33 @@ titles:
 | 字段 | 默认 | 说明 |
 | --- | --- | --- |
 | `enabled` | `true`（配置了粒子段时） | 是否启用该头衔粒子 |
-| `type` | 无，必填 | 新版 `Particle` 名称或 1.8.8 `Effect` 名称，例如 `FLAME`、`HEART`、`CRIT`、`SMOKE`、`PORTAL` |
+| `type` | 无，必填 | 粒子类型。`DUST` 与 `REDSTONE` 为彩色尘埃别名；普通粒子可用 `FLAME`、`HEART`、`CRIT`、`SMOKE`、`PORTAL` 等 |
+| `color` | `auto` | 彩色尘埃颜色：`#RRGGBB`、`RRGGBB`、`&9`/`§9` 传统颜色码或 `auto`；省略/auto 时从当前头衔的 `color` 字段推导 |
+| `location` | `feet` | `head` 会把粒子固定在玩家眼睛/头顶上方；`feet` 保持旧的脚部基准行为 |
 | `count` | `8` | 每次粒子数量，范围 1-100 |
 | `spread` | `0.25` | 扩散范围，范围 0-8 |
 | `speed` | `0.01` | 粒子速度，范围 0-4 |
-| `y-offset` | `1.0` | 相对玩家脚部的高度偏移，范围 -4 到 8 |
+| `y-offset` | `1.0` | 相对玩家脚部的高度偏移，范围 -4 到 8；`location: head` 时会保证不低于眼睛上方 0.15 格，头顶特效建议 2.1-2.2 |
 | `refresh-interval-seconds` | `1` | 刷新间隔，范围 1-60 秒 |
 | `self-only` | `false` | `true` 只让本人看到；`false` 让附近玩家看到 |
 | `permission` | 空 | 可选额外权限节点，留空表示不额外判权 |
+
+`DUST`/`REDSTONE` 颜色在 Paper 26.3 通过 `Particle.DustOptions` 渲染，在 Spigot 1.8.8 通过红石尘埃颜色编码渲染。`color: auto` 支持头衔 `color` 字段中的 `&a`、`§a` 和十六进制颜色；显式填写无法识别的颜色会禁用该头衔粒子并在控制台提示一次，`auto` 无法从头衔颜色推导时会回退白色并提示。`self-only: true` 的 1.8.8 彩色尘埃需要 v1_8 的 NMS 数据包反射支持，无法使用时只跳过该效果，不影响服务器主线程。
+
+### 默认 VIP 头顶粒子
+
+新配置模板中的六个 VIP 等级默认使用 `type: DUST`、`location: head`、`count: 3`、`spread: 0.2`、`speed: 0.0`、`y-offset: 2.1`、`refresh-interval-seconds: 1`、`self-only: false`：
+
+| 头衔 | 默认粒子颜色 | 说明 |
+| --- | --- | --- |
+| `vip` | `#3B82F6` | 蓝色 |
+| `vip_plus` | `#F59E0B` | 金色 |
+| `svip` | `#EF4444` | 橙红 |
+| `svip_plus` | `#60A5FA` | 浅蓝 |
+| `mvp` | `#FBBF24` | 金色 |
+| `mvp_plus` | `#FB923C` | 橙色 |
+
+这些定义不改变原有头衔权限、解锁条件、选择记录和前缀；模板没有给任何头衔添加 Buff。默认 `features.buffs.enabled` 仍为 `false`。
 
 `buffs` 是可选列表（也可以写成单个映射），字段如下：
 
@@ -373,7 +397,11 @@ API 特性：
 
 ### 粒子没有出现
 
-依次检查 `features.particles.enabled` 是否为 `true`、当前选中头衔是否配置了 `particles` 段、`enabled` 和 `permission` 是否满足条件。1.8.8 只能使用该版本的 `Effect` 粒子名，Paper 26.3 使用新版 `Particle` 名称；插件已内置常见新旧名称别名，无法识别的类型会在控制台提示并跳过该头衔粒子。`DUST`、`REDSTONE` 等需要额外数据的粒子不建议直接使用。
+依次检查 `features.particles.enabled` 是否为 `true`、当前选中头衔是否配置了 `particles` 段、`enabled` 和 `permission` 是否满足条件。1.8.8 只能使用该版本的 `Effect` 粒子名，Paper 26.3 使用新版 `Particle` 名称；插件已内置常见新旧名称别名。彩色尘埃请使用 `DUST` 或 `REDSTONE`，并填写合法 `color`（`#RRGGBB`、`RRGGBB`、`&9`/`§9` 或 `auto`）；无法识别或服务端不支持时会在控制台提示并跳过该头衔粒子。
+
+### VIP 头顶彩色粒子没有出现
+
+确认使用的新版 `config.yml` 中对应 VIP 头衔包含 `particles` 段，并且 `features.particles.enabled` 已设为 `true`。旧版本升级时 `config.yml` 不会被覆盖，需要手动补上粒子配置。还要确认玩家当前选择的是对应 VIP 头衔；如果配置了 `color: auto`，头衔本身的 `color` 字段也必须是可识别的 `&a`/`§a` 或十六进制颜色。
 
 ### Buff 没有生效
 

@@ -2,8 +2,12 @@ package org.moboxmc.MoBoxGame.Title.Service;
 
 import org.junit.Test;
 import org.moboxmc.MoBoxGame.Lib.Config.MapConfig;
+import org.moboxmc.MoBoxGame.Lib.Config.YamlConfig;
+import org.moboxmc.MoBoxGame.Title.Config.ParticleDefinition;
 import org.moboxmc.MoBoxGame.Title.Config.TitleSettings;
 
+import java.net.URL;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -31,6 +35,16 @@ public class TitleEffectPolicyTest {
         assertEquals("vip",plan.getTitleId());
         assertFalse(TitleEffectPolicy.shouldScheduleParticleTask(settings));
         assertFalse(TitleEffectPolicy.shouldScheduleBuffTask(settings));
+    }
+
+    @Test
+    public void defaultVipParticlesStayInactiveWhenFeatureDisabled() throws Exception {
+        TitleSettings settings = defaultSettings();
+
+        assertTrue(settings.getCatalog().hasParticleDefinitions());
+        assertFalse(TitleEffectPolicy.shouldScheduleParticleTask(settings));
+        assertFalse(TitleEffectPolicy.shouldScheduleBuffTask(settings));
+        assertTrue(TitleEffectPolicy.resolve(settings,"vip",allowAll()).isEmpty());
     }
 
     @Test
@@ -89,6 +103,23 @@ public class TitleEffectPolicyTest {
     }
 
     @Test
+    public void switchingVipTitleChangesColoredHeadParticle() {
+        TitleSettings settings = coloredVipSettings();
+        TitleEffectPolicy.Plan vip = TitleEffectPolicy.resolve(settings,"vip",allowAll());
+        TitleEffectPolicy.Plan vipPlus = TitleEffectPolicy.resolve(settings,"vip_plus",allowAll());
+
+        ParticleDefinition first = vip.getParticle();
+        ParticleDefinition second = vipPlus.getParticle();
+        assertNotNull(first);
+        assertNotNull(second);
+        assertEquals("DUST",first.getType());
+        assertEquals("DUST",second.getType());
+        assertTrue(first.isHeadLocation());
+        assertTrue(second.isHeadLocation());
+        assertFalse(first.getColor().equals(second.getColor()));
+    }
+
+    @Test
     public void invalidSelectedTitleFallsBackToDefaultTitleRules() {
         TitleSettings settings = settings(true,true);
         TitleEffectPolicy.Plan fallback = TitleEffectPolicy.resolve(settings,"deleted_title",
@@ -129,6 +160,38 @@ public class TitleEffectPolicyTest {
                         "buffs",map("enabled",Boolean.valueOf(buffs))),
                 "titles",titles);
         return TitleSettings.load(new MapConfig(root));
+    }
+
+    private TitleSettings coloredVipSettings() {
+        Map<String,Object> player = baseTitle("player",true);
+        Map<String,Object> vip = baseTitle("vip",false);
+        vip.put("particles",map(
+                "enabled",Boolean.TRUE,
+                "type","DUST",
+                "color","#3B82F6",
+                "location","head"));
+        Map<String,Object> vipPlus = baseTitle("vip_plus",false);
+        vipPlus.put("particles",map(
+                "enabled",Boolean.TRUE,
+                "type","DUST",
+                "color","#F59E0B",
+                "location","head"));
+        Map<String,Object> titles = new LinkedHashMap<String,Object>();
+        titles.put("player",player);
+        titles.put("vip",vip);
+        titles.put("vip_plus",vipPlus);
+        return TitleSettings.load(new MapConfig(map(
+                "config-version",Integer.valueOf(1),
+                "features",map(
+                        "particles",map("enabled",Boolean.TRUE),
+                        "buffs",map("enabled",Boolean.FALSE)),
+                "titles",titles)));
+    }
+
+    private TitleSettings defaultSettings() throws Exception {
+        URL url = getClass().getClassLoader().getResource("moboxgame/title/config.yml");
+        assertNotNull(url);
+        return TitleSettings.load(new YamlConfig(Paths.get(url.toURI())));
     }
 
     private Map<String,Object> baseTitle(String id,boolean alwaysUnlocked) {

@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -52,7 +53,28 @@ final class TitleFeatureParser {
         boolean selfOnly = readBoolean(particle,"self-only",false,
                 prefix + ".self-only",warnings);
         String permission = trim(particle.getString("permission",""));
-        return new ParticleDefinition(type,count,spread,speed,yOffset,interval,selfOnly,permission);
+        String location = trim(particle.getString("location","feet")).toLowerCase(Locale.ROOT);
+        if (!"feet".equals(location) && !"head".equals(location)) {
+            warnings.add(prefix + ".location 只能是 feet 或 head，已回退为 feet");
+            location = "feet";
+        }
+        ParticleColor color = null;
+        if (ParticleColorParser.isColorableType(type)) {
+            String configuredColor = particle.getString("color","");
+            color = ParticleColorParser.resolve(configuredColor,section.getString("color",""));
+            if (color == null) {
+                if (ParticleColorParser.isAuto(configuredColor)) {
+                    warnings.add(prefix + ".color 无法从头衔 color 推导，已使用白色");
+                    color = ParticleColorParser.WHITE;
+                } else {
+                    warnings.add(prefix + ".color 无法识别：" + configuredColor.trim()
+                            + "，已禁用该头衔粒子");
+                    return null;
+                }
+            }
+        }
+        return new ParticleDefinition(type,count,spread,speed,yOffset,interval,selfOnly,permission,
+                location,color);
     }
 
     static List<BuffDefinition> parseBuffs(String titleId,Config section,List<String> warnings) {

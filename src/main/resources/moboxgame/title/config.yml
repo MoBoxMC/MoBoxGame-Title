@@ -98,7 +98,9 @@ menu:
 # 粒子示例（需要同时开启 features.particles.enabled）：
 #   particles:
 #     enabled: true
-#     type: "FLAME"                  # 新版 Particle 或 1.8.8 Effect 名称
+#     type: "DUST"                   # DUST/REDSTONE 为彩色尘埃别名；也支持 FLAME 等
+#     color: "auto"                  # #RRGGBB、RRGGBB、&9/§9 或 auto
+#     location: "head"               # head 固定到眼睛/头顶上方；feet 保持旧偏移
 #     count: 8
 #     spread: 0.35
 #     speed: 0.01
@@ -140,6 +142,17 @@ titles:
     source: "VIP 权限组"
     material: "WOOL"
     data: 3
+    particles:
+      enabled: true
+      type: "DUST"
+      color: "#3B82F6"
+      location: "head"
+      count: 3
+      spread: 0.2
+      speed: 0.0
+      y-offset: 2.1
+      refresh-interval-seconds: 1
+      self-only: false
 
   vip_plus:
     display-name: "VIP+"
@@ -152,6 +165,17 @@ titles:
     source: "VIP+ 权限组"
     material: "WOOL"
     data: 4
+    particles:
+      enabled: true
+      type: "DUST"
+      color: "#F59E0B"
+      location: "head"
+      count: 3
+      spread: 0.2
+      speed: 0.0
+      y-offset: 2.1
+      refresh-interval-seconds: 1
+      self-only: false
 
   svip:
     display-name: "SVIP"
@@ -164,6 +188,17 @@ titles:
     source: "SVIP 权限组"
     material: "WOOL"
     data: 1
+    particles:
+      enabled: true
+      type: "DUST"
+      color: "#EF4444"
+      location: "head"
+      count: 3
+      spread: 0.2
+      speed: 0.0
+      y-offset: 2.1
+      refresh-interval-seconds: 1
+      self-only: false
 
   svip_plus:
     display-name: "SVIP+"
@@ -176,6 +211,17 @@ titles:
     source: "SVIP+ 权限组"
     material: "WOOL"
     data: 3
+    particles:
+      enabled: true
+      type: "DUST"
+      color: "#60A5FA"
+      location: "head"
+      count: 3
+      spread: 0.2
+      speed: 0.0
+      y-offset: 2.1
+      refresh-interval-seconds: 1
+      self-only: false
 
   mvp:
     display-name: "MVP"
@@ -188,6 +234,17 @@ titles:
     source: "MVP 权限组"
     material: "WOOL"
     data: 4
+    particles:
+      enabled: true
+      type: "DUST"
+      color: "#FBBF24"
+      location: "head"
+      count: 3
+      spread: 0.2
+      speed: 0.0
+      y-offset: 2.1
+      refresh-interval-seconds: 1
+      self-only: false
 
   mvp_plus:
     display-name: "MVP+"
@@ -200,6 +257,17 @@ titles:
     source: "MVP+ 权限组"
     material: "WOOL"
     data: 4
+    particles:
+      enabled: true
+      type: "DUST"
+      color: "#FB923C"
+      location: "head"
+      count: 3
+      spread: 0.2
+      speed: 0.0
+      y-offset: 2.1
+      refresh-interval-seconds: 1
+      self-only: false
 
   admin:
     display-name: "管理员"

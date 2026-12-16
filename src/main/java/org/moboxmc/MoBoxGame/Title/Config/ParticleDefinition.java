@@ -1,5 +1,7 @@
 package org.moboxmc.MoBoxGame.Title.Config;
 
+import java.util.Locale;
+
 /**
  * 单个头衔的粒子表现定义。
  */
@@ -12,9 +14,18 @@ public final class ParticleDefinition {
     private final int refreshIntervalSeconds;
     private final boolean selfOnly;
     private final String permission;
+    private final String location;
+    private final ParticleColor color;
 
     public ParticleDefinition(String type,int count,double spread,double speed,double yOffset,
                               int refreshIntervalSeconds,boolean selfOnly,String permission) {
+        this(type,count,spread,speed,yOffset,refreshIntervalSeconds,selfOnly,permission,
+                "feet",null);
+    }
+
+    public ParticleDefinition(String type,int count,double spread,double speed,double yOffset,
+                              int refreshIntervalSeconds,boolean selfOnly,String permission,
+                              String location,ParticleColor color) {
         if (type == null || type.trim().isEmpty()) {
             throw new IllegalArgumentException("粒子效果类型不能为空");
         }
@@ -26,6 +37,10 @@ public final class ParticleDefinition {
         this.refreshIntervalSeconds = Math.max(1,Math.min(60,refreshIntervalSeconds));
         this.selfOnly = selfOnly;
         this.permission = permission == null ? "" : permission.trim();
+        String normalizedLocation = location == null ? "feet"
+                : location.trim().toLowerCase(Locale.ROOT);
+        this.location = "head".equals(normalizedLocation) ? "head" : "feet";
+        this.color = color;
     }
 
     public String getType() {
@@ -68,6 +83,22 @@ public final class ParticleDefinition {
         return !permission.isEmpty();
     }
 
+    public String getLocation() {
+        return location;
+    }
+
+    public boolean isHeadLocation() {
+        return "head".equals(location);
+    }
+
+    public ParticleColor getColor() {
+        return color;
+    }
+
+    public boolean hasColor() {
+        return color != null;
+    }
+
     public boolean sameConfig(ParticleDefinition other) {
         if (other == null) {
             return false;
@@ -79,6 +110,8 @@ public final class ParticleDefinition {
                 && Double.compare(yOffset,other.yOffset) == 0
                 && refreshIntervalSeconds == other.refreshIntervalSeconds
                 && selfOnly == other.selfOnly
-                && permission.equals(other.permission);
+                && permission.equals(other.permission)
+                && location.equals(other.location)
+                && (color == null ? other.color == null : color.equals(other.color));
     }
 }

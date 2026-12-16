@@ -32,6 +32,7 @@ public class TitleResourceTest {
 
         assertEquals("MoBoxGame-Title",plugin.getString("name",""));
         assertEquals("org.moboxmc.MoBoxGame.Title.MoBoxGameTitle",plugin.getString("main",""));
+        assertEquals("0.3.0",plugin.getString("version",""));
         assertTrue(plugin.getStringList("depend").contains("MoBoxGame-Lib"));
         assertTrue(plugin.getStringList("softdepend").contains("LuckPerms"));
         assertTrue(plugin.getStringList("softdepend").contains("PlaceholderAPI"));
@@ -53,6 +54,13 @@ public class TitleResourceTest {
         assertFalse(config.getBoolean("features.particles.enabled",true));
         assertFalse(config.getBoolean("features.buffs.enabled",true));
         assertTrue(config.contains("titles.player"));
+        String[] vipTitles = {"vip","vip_plus","svip","svip_plus","mvp","mvp_plus"};
+        for (String title : vipTitles) {
+            assertTrue("缺少默认 VIP 粒子配置：" + title,
+                    config.contains("titles." + title + ".particles"));
+            assertEquals("DUST",config.getString("titles." + title + ".particles.type",""));
+            assertEquals("head",config.getString("titles." + title + ".particles.location",""));
+        }
         YamlConfig messages = new YamlConfig(resourcePath(MESSAGES_RESOURCE));
         assertTrue(messages.contains("admin.status"));
         assertTrue(messages.contains("admin.feature-enabled"));

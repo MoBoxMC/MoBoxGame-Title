@@ -74,9 +74,38 @@ public class TitleSettingsTest {
 
         assertFalse(settings.isParticlesEnabled());
         assertFalse(settings.isBuffsEnabled());
-        assertFalse(settings.getCatalog().hasParticleDefinitions());
+        assertTrue(settings.getCatalog().hasParticleDefinitions());
         assertFalse(settings.getCatalog().hasBuffDefinitions());
         assertTrue(settings.getWarnings().isEmpty());
+    }
+
+    @Test
+    public void defaultVipTitlesHaveColoredHeadParticles() throws Exception {
+        TitleCatalog catalog = TitleSettings.load(config("moboxgame/title/config.yml")).getCatalog();
+        Map<String,String> expectedColors = new LinkedHashMap<String,String>();
+        expectedColors.put("vip","#3B82F6");
+        expectedColors.put("vip_plus","#F59E0B");
+        expectedColors.put("svip","#EF4444");
+        expectedColors.put("svip_plus","#60A5FA");
+        expectedColors.put("mvp","#FBBF24");
+        expectedColors.put("mvp_plus","#FB923C");
+
+        for (Map.Entry<String,String> entry : expectedColors.entrySet()) {
+            ParticleDefinition particle = catalog.getDefinition(entry.getKey())
+                    .getParticleDefinition();
+            assertNotNull("缺少粒子：" + entry.getKey(),particle);
+            assertEquals("DUST",particle.getType());
+            assertEquals("head",particle.getLocation());
+            assertTrue(particle.getCount() >= 2 && particle.getCount() <= 4);
+            assertTrue(particle.getSpread() >= 0.15D && particle.getSpread() <= 0.3D);
+            assertEquals(0.0D,particle.getSpeed(),0.0001D);
+            assertEquals(2.1D,particle.getYOffset(),0.0001D);
+            assertEquals(1,particle.getRefreshIntervalSeconds());
+            assertFalse(particle.isSelfOnly());
+            assertEquals(ParticleColorParser.parse(entry.getValue()),particle.getColor());
+        }
+        assertNull(catalog.getDefinition("player").getParticleDefinition());
+        assertNull(catalog.getDefinition("admin").getParticleDefinition());
     }
 
     @Test
@@ -126,6 +155,8 @@ public class TitleSettingsTest {
         assertEquals(2,parsedParticle.getRefreshIntervalSeconds());
         assertTrue(parsedParticle.isSelfOnly());
         assertEquals("moboxgame.title.particles",parsedParticle.getPermission());
+        assertEquals("feet",parsedParticle.getLocation());
+        assertNull(parsedParticle.getColor());
         assertEquals(2,parsedBuffs.size());
         assertEquals("SPEED",parsedBuffs.get(0).getConfiguredType());
         assertEquals(1,parsedBuffs.get(0).getAmplifier());
@@ -176,6 +207,68 @@ public class TitleSettingsTest {
         assertTrue(settings.getWarnings().toString().contains("NOT_A_REAL_EFFECT"));
         assertTrue(settings.getWarnings().toString().contains("player.buffs[2].enabled"));
         assertTrue(settings.getWarnings().toString().contains("vip.particles.type"));
+    }
+
+    @Test
+    public void coloredParticlesSupportLegacyColorAndLocationParsing() {
+        Map<String,Object> player = baseTitleMap();
+        player.put("color","&a");
+        player.put("particles",map(
+                "enabled",Boolean.TRUE,
+                "type","REDSTONE",
+                "color","auto",
+                "location","head",
+                "count",Integer.valueOf(3)));
+        Map<String,Object> vip = baseTitleMap();
+        vip.put("color","&9");
+        vip.put("particles",map(
+                "enabled",Boolean.TRUE,
+                "type","DUST",
+                "color","\u00a79",
+                "location","sky"));
+
+        TitleSettings settings = TitleSettings.load(
+                configWithFeatures(false,false,player,vip));
+        ParticleDefinition autoParticle = settings.getCatalog().getDefinition("player")
+                .getParticleDefinition();
+        ParticleDefinition legacyParticle = settings.getCatalog().getDefinition("vip")
+                .getParticleDefinition();
+
+        assertNotNull(autoParticle);
+        assertEquals("head",autoParticle.getLocation());
+        assertTrue(autoParticle.isHeadLocation());
+        assertEquals(new ParticleColor(85,255,85),autoParticle.getColor());
+        assertNotNull(legacyParticle);
+        assertEquals("feet",legacyParticle.getLocation());
+        assertFalse(legacyParticle.isHeadLocation());
+        assertEquals(new ParticleColor(85,85,255),legacyParticle.getColor());
+        assertTrue(settings.getWarnings().toString().contains("vip.particles.location"));
+    }
+
+    @Test
+    public void invalidParticleColorDisablesParticleWithWarning() {
+        Map<String,Object> title = baseTitleMap();
+        title.put("particles",map(
+                "enabled",Boolean.TRUE,
+                "type","DUST",
+                "color","#GGGGGG"));
+        Map<String,Object> invalidAuto = baseTitleMap();
+        invalidAuto.put("color","not-a-color");
+        invalidAuto.put("particles",map(
+                "enabled",Boolean.TRUE,
+                "type","DUST",
+                "color","auto"));
+
+        TitleSettings settings = TitleSettings.load(
+                configWithFeatures(false,false,title,invalidAuto));
+
+        assertNull(settings.getCatalog().getDefinition("player").getParticleDefinition());
+        assertTrue(settings.getWarnings().toString().contains("player.particles.color"));
+        ParticleDefinition fallback = settings.getCatalog().getDefinition("vip")
+                .getParticleDefinition();
+        assertNotNull(fallback);
+        assertEquals(ParticleColorParser.WHITE,fallback.getColor());
+        assertTrue(settings.getWarnings().toString().contains("vip.particles.color"));
     }
 
     private org.moboxmc.MoBoxGame.Lib.Config.Config configWithFeatures(boolean particles,
