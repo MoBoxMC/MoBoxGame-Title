@@ -12,11 +12,14 @@ MoBoxGame 系列 Spigot 1.8.8 跨服头衔插件。玩家可以通过菜单选�
 - 数据库不可用时继续使用默认头衔和内存缓存，后台自动重试，不阻塞服务器主线程。
 - 提供 PlaceholderAPI 变量、MoBoxGame-Tab 头衔来源和 Bukkit ServicesManager 稳定 API。
 - 可配置是否把当前头衔写入聊天显示名；不会主动改写其他聊天插件的格式。
+- 可选按头衔配置粒子表现和药水 Buff，由每个服务器自己的 `config.yml` 独立开关。
+- 仅当前选中头衔的粒子/Buff 生效，换称号立即切换，关闭功能或下线时清理本插件施加的效果。
+- 兼容 Spigot 1.8.8 与 Paper 26.3：粒子通过反射兼容新旧 API，菜单元数据材质自动映射为对应颜色物品。
 
 ## 适用范围
 
-- Spigot 1.8.8
-- Java 8
+- Spigot 1.8.8 与 Paper 26.3
+- Java 8 字节码（Spigot 1.8.8 运行于 Java 8；Paper 26.3 按服务端要求运行于更高版本 Java）
 - `MoBoxGame-Lib-Spigot`
 - MySQL 5.5 及以上版本
 
@@ -37,6 +40,8 @@ MoBoxGame 系列 Spigot 1.8.8 跨服头衔插件。玩家可以通过菜单选�
 
 `config.yml`、`messages.yml` 和 `schema.sql` 首次启动后不会覆盖已有文件，自定义注释和未知配置键会保留。修改普通配置后可执行 `/titleadmin reload`；MySQL 连接参数、数据库名和表前缀修改后需要重启服务器。
 
+如果使用本插件替换旧 PlayerTitle，请先移除旧 PlayerTitle 插件，再启动装有 `MoBoxGame-Title` 的服务器，避免两套插件同时改写头衔和效果。只迁移头衔文字、解锁规则、粒子与 Buff 配置，不导入旧插件的玩家已选称号数据；玩家首次进入时会按本插件的默认/最高优先级规则重新选择。
+
 ## 命令
 
 | 命令 | 说明 | 权限 |
@@ -44,7 +49,7 @@ MoBoxGame 系列 Spigot 1.8.8 跨服头衔插件。玩家可以通过菜单选�
 | `/titles` | 打开自己的头衔选择菜单 | `moboxgame.title.use` |
 | `/title` | `/titles` 的别名 | `moboxgame.title.use` |
 | `/titleadmin reload` | 重载头衔配置与消息 | `moboxgame.title.admin.reload` |
-| `/titleadmin status` | 查看数据库、缓存和可选插件状态 | `moboxgame.title.admin.status` |
+| `/titleadmin status` | 查看数据库、缓存、可选插件与粒子/Buff 开关状态 | `moboxgame.title.admin.status` |
 | `/titleadmin clear <玩家>` | 清除玩家选择并恢复默认头衔 | `moboxgame.title.admin.clear` |
 
 `/titleadmin clear` 会把玩家的共享选择重置为默认头衔。离线玩家也可以按名称清除，前提是服务器能够解析该玩家名称。
@@ -65,6 +70,8 @@ MoBoxGame 系列 Spigot 1.8.8 跨服头衔插件。玩家可以通过菜单选�
 | `moboxgame.title.svip_plus` | 无 | 推荐的 SVIP+ 头衔解锁节点 |
 | `moboxgame.title.mvp` | 无 | 推荐的 MVP 头衔解锁节点 |
 | `moboxgame.title.mvp_plus` | 无 | 推荐的 MVP+ 头衔解锁节点 |
+
+头衔内的 `particles.permission` 与 `buffs[].permission` 可填写任意 LuckPerms 权限节点，用于额外限制粒子或单个 Buff；留空表示不额外判权。它们不是命令权限，默认不需要在 `plugin.yml` 中声明。
 
 ## LuckPerms 配置
 
@@ -96,6 +103,118 @@ lp group vip+ permission set moboxgame.title.vip_plus true
 ## 配置说明
 
 主要配置位于 `plugins/MoBoxGame-Title/config.yml`。
+
+### 功能总开关
+
+粒子与 Buff 默认全部关闭。每台服务器读取自己的 `config.yml`，同一个 JAR 可以在不同服务器使用不同开关：
+
+```yaml
+features:
+  particles:
+    enabled: false
+  buffs:
+    enabled: false
+```
+
+| 配置键 | 默认 | 行为 |
+| --- | --- | --- |
+| `features.particles.enabled` | `false` | 关闭时不创建粒子任务，不刷新任何粒子 |
+| `features.buffs.enabled` | `false` | 关闭时不创建 Buff 任务、不施加 Buff；热重载关闭时立即清理本插件施加的 Buff |
+
+生产部署建议：
+
+| 服务器类型 | `features.particles.enabled` | `features.buffs.enabled` |
+| --- | --- | --- |
+| Lobby 大厅服 | `true` | `false` |
+| Hunter / DeathSwap 小游戏服 | `false` | `false` |
+| Survival 生存大服 | `true` | `true` |
+
+开关只在配置中设置，插件不会按服务器名或组名写死判断。
+
+### 粒子与 Buff 示例
+
+下面的示例同时开启两项功能，并给 `vip_plus` 头衔配置粒子与 Buff：
+
+```yaml
+features:
+  particles:
+    enabled: true
+  buffs:
+    enabled: true
+
+titles:
+  player:
+    display-name: "玩家"
+    prefix: "&a[玩家] "
+    color: "&a"
+    group: ""
+    permission: ""
+    priority: 0
+    always-unlocked: true
+    source: "默认头衔"
+    material: "WOOL"
+    data: 5
+
+  vip_plus:
+    display-name: "VIP+"
+    prefix: "&6[VIP+] "
+    color: "&6"
+    group: "vip+"
+    permission: "moboxgame.title.vip_plus"
+    priority: 200
+    always-unlocked: false
+    source: "VIP+ 权限组"
+    material: "WOOL"
+    data: 4
+    particles:
+      enabled: true
+      type: "FLAME"
+      count: 8
+      spread: 0.35
+      speed: 0.01
+      y-offset: 1.0
+      refresh-interval-seconds: 1
+      self-only: false
+      permission: ""
+    buffs:
+      - enabled: true
+        type: "SPEED"
+        amplifier: 0
+        ambient: false
+        particles: false
+        refresh-interval-seconds: 5
+        permission: ""
+```
+
+`particles` 是可选映射，字段如下：
+
+| 字段 | 默认 | 说明 |
+| --- | --- | --- |
+| `enabled` | `true`（配置了粒子段时） | 是否启用该头衔粒子 |
+| `type` | 无，必填 | 新版 `Particle` 名称或 1.8.8 `Effect` 名称，例如 `FLAME`、`HEART`、`CRIT`、`SMOKE`、`PORTAL` |
+| `count` | `8` | 每次粒子数量，范围 1-100 |
+| `spread` | `0.25` | 扩散范围，范围 0-8 |
+| `speed` | `0.01` | 粒子速度，范围 0-4 |
+| `y-offset` | `1.0` | 相对玩家脚部的高度偏移，范围 -4 到 8 |
+| `refresh-interval-seconds` | `1` | 刷新间隔，范围 1-60 秒 |
+| `self-only` | `false` | `true` 只让本人看到；`false` 让附近玩家看到 |
+| `permission` | 空 | 可选额外权限节点，留空表示不额外判权 |
+
+`buffs` 是可选列表（也可以写成单个映射），字段如下：
+
+| 字段 | 默认 | 说明 |
+| --- | --- | --- |
+| `enabled` | `true` | 是否启用该条 Buff |
+| `type` | 无，必填 | 药水类型，例如 `SPEED`、`REGENERATION`、`DAMAGE_RESISTANCE`、`HASTE`、`STRENGTH`；自动兼容 1.8.8 与新版别名 |
+| `amplifier` | `0` | 效果等级，范围 0-255（0 为 I 级） |
+| `ambient` | `false` | 是否使用环境效果样式 |
+| `particles` | `false` | 是否显示药水粒子 |
+| `refresh-interval-seconds` | `5` | 刷新周期，范围 1-60 秒；插件使用短暂的周期效果并在过期前续期 |
+| `permission` | 空 | 可选额外权限节点 |
+
+粒子与 Buff 只对玩家当前选中的头衔生效。切换头衔、数据库恢复后刷新、当前头衔失效回退到 `default-title` 时，会自动切换到对应规则。Buff 清理会比对效果类型、等级、ambient、粒子开关和剩余持续时间；如果同类 Buff 已被其他插件写入或覆盖，本插件不会抢占，也不会在换称号或下线时误删其他插件的效果。配置错误会记录中文警告并跳过对应效果，不会阻止基础头衔加载。
+
+### 头衔基础字段
 
 ```yaml
 default-title: "player"
@@ -251,3 +370,19 @@ API 特性：
 ### 玩家列表名称被其他插件覆盖
 
 多个 Tab 插件同时写入玩家列表名会互相覆盖。建议只保留一个 Tab 插件，并把它配置为使用本插件提供的占位符。
+
+### 粒子没有出现
+
+依次检查 `features.particles.enabled` 是否为 `true`、当前选中头衔是否配置了 `particles` 段、`enabled` 和 `permission` 是否满足条件。1.8.8 只能使用该版本的 `Effect` 粒子名，Paper 26.3 使用新版 `Particle` 名称；插件已内置常见新旧名称别名，无法识别的类型会在控制台提示并跳过该头衔粒子。`DUST`、`REDSTONE` 等需要额外数据的粒子不建议直接使用。
+
+### Buff 没有生效
+
+确认 `features.buffs.enabled` 为 `true`，且 `type` 和 `permission` 配置正确。如果玩家身上已有其他插件施加的同类型药水效果，本插件不会覆盖或抢占；其他效果消失后会按刷新周期恢复。执行 `/titleadmin status` 可以查看两个功能开关状态，并查看控制台中的配置警告。
+
+### 关闭 Buff 或换称号后还有药水效果
+
+本插件只会清理自己记录并施加的 Buff：换称号、下线、关闭 Buff 功能、重载关闭开关和停用插件时都会清理。若当前效果的类型、等级、ambient、粒子开关或剩余时间已被其他插件改写，本插件会放弃归属并保留对方效果，避免误删其他插件的 Buff。
+
+### 从旧 PlayerTitle 替换后玩家选择变化
+
+MoBoxGame-Title 使用自己的共享 MySQL 头衔选择表，不导入旧 PlayerTitle 的玩家已选称号记录。迁移时只把旧插件的头衔文字、解锁条件、粒子和 Buff 玩法配置转换到本插件配置中；玩家进入服务器后会按当前 LuckPerms 解锁结果重新确定默认或最高优先级头衔。

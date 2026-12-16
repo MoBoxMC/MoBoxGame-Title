@@ -29,6 +29,13 @@ public final class TitleCatalog {
     }
 
     public static TitleCatalog fromConfig(Config config) {
+        return fromConfig(config,new ArrayList<String>());
+    }
+
+    public static TitleCatalog fromConfig(Config config,List<String> warnings) {
+        if (warnings == null) {
+            warnings = new ArrayList<String>();
+        }
         Object raw = config.get("titles");
         if (!(raw instanceof Map)) {
             throw new IllegalArgumentException("config.yml 缺少 titles 映射");
@@ -46,6 +53,8 @@ public final class TitleCatalog {
             String displayName = section.getString("display-name",id);
             String color = section.getString("color","");
             String prefix = section.getString("prefix",color + displayName);
+            ParticleDefinition particle = TitleFeatureParser.parseParticle(id,section,warnings);
+            List<BuffDefinition> buffs = TitleFeatureParser.parseBuffs(id,section,warnings);
             TitleDefinition definition = new TitleDefinition(
                     id,displayName,prefix,color,
                     section.getString("group",""),
@@ -54,7 +63,9 @@ public final class TitleCatalog {
                     section.getBoolean("always-unlocked",false),
                     section.getString("source","配置文件"),
                     section.getString("material","PAPER"),
-                    section.getInt("data",0)
+                    section.getInt("data",0),
+                    particle,
+                    buffs
             );
             parsed.put(id,definition);
         }
@@ -82,7 +93,7 @@ public final class TitleCatalog {
         return new TitleCatalog(parsed,ordered,defaultId);
     }
 
-    private static Map<String,Object> toStringMap(Map<?,?> source) {
+    static Map<String,Object> toStringMap(Map<?,?> source) {
         Map<String,Object> result = new LinkedHashMap<String,Object>();
         for (Map.Entry<?,?> entry : source.entrySet()) {
             Object value = entry.getValue();
@@ -131,6 +142,24 @@ public final class TitleCatalog {
 
     public String getDefaultTitleId() {
         return defaultTitleId;
+    }
+
+    public boolean hasParticleDefinitions() {
+        for (TitleDefinition definition : ordered) {
+            if (definition.hasParticleDefinition()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean hasBuffDefinitions() {
+        for (TitleDefinition definition : ordered) {
+            if (definition.hasBuffDefinitions()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public boolean contains(String id) {

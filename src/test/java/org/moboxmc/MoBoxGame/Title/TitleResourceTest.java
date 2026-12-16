@@ -49,6 +49,14 @@ public class TitleResourceTest {
         assertNotNull(getClass().getClassLoader().getResource(MESSAGES_RESOURCE));
         assertNotNull(getClass().getClassLoader().getResource(MYSQL_RESOURCE));
         assertNotNull(getClass().getClassLoader().getResource(SCHEMA_RESOURCE));
+        YamlConfig config = new YamlConfig(resourcePath(CONFIG_RESOURCE));
+        assertFalse(config.getBoolean("features.particles.enabled",true));
+        assertFalse(config.getBoolean("features.buffs.enabled",true));
+        assertTrue(config.contains("titles.player"));
+        YamlConfig messages = new YamlConfig(resourcePath(MESSAGES_RESOURCE));
+        assertTrue(messages.contains("admin.status"));
+        assertTrue(messages.contains("admin.feature-enabled"));
+        assertTrue(messages.contains("admin.reload-warnings"));
     }
 
     @Test

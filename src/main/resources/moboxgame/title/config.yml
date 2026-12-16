@@ -15,6 +15,16 @@ messages:
 storage:
   file: "mysql.yml"
 
+# 可选玩法能力总开关。每个服务器实例独立读取自己的 config.yml。
+# 总开关关闭时不会创建对应周期任务，也不会刷新粒子或施加 Buff。
+# 生产部署建议：大厅服 particles=true、buffs=false；
+# 小游戏服（Hunter/DeathSwap）两项均保持 false；生存大服两项均设为 true。
+features:
+  particles:
+    enabled: false
+  buffs:
+    enabled: false
+
 # 玩家没有持久化记录或记录失效时使用的头衔。
 # 该头衔必须存在，并且建议设置 always-unlocked: true。
 default-title: "player"
@@ -81,7 +91,31 @@ menu:
 #   always-unlocked    是否所有玩家始终解锁
 #   source             来源说明，显示在菜单中
 #   material/data      菜单物品；Material 名称遵循 Spigot 1.8.8
+#   particles          可选粒子表现，仅当前选中头衔生效
+#   buffs              可选药水效果列表，仅当前选中头衔生效
 # group 与 permission 同时配置时，任一条件命中即解锁。
+#
+# 粒子示例（需要同时开启 features.particles.enabled）：
+#   particles:
+#     enabled: true
+#     type: "FLAME"                  # 新版 Particle 或 1.8.8 Effect 名称
+#     count: 8
+#     spread: 0.35
+#     speed: 0.01
+#     y-offset: 1.0
+#     refresh-interval-seconds: 1
+#     self-only: false               # true 仅自己看到；false 附近玩家可见
+#     permission: ""                 # 可选，留空表示不额外判权
+#
+# Buff 示例（需要同时开启 features.buffs.enabled）：
+#   buffs:
+#     - enabled: true
+#       type: "SPEED"                # 兼容 1.8.8 与新版药水名称
+#       amplifier: 0
+#       ambient: false
+#       particles: false
+#       refresh-interval-seconds: 5
+#       permission: ""               # 可选，留空表示不额外判权
 titles:
   player:
     display-name: "玩家"

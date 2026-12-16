@@ -2,13 +2,21 @@ package org.moboxmc.MoBoxGame.Title.Config;
 
 import org.junit.Test;
 import org.moboxmc.MoBoxGame.Lib.Config.YamlConfig;
+import org.moboxmc.MoBoxGame.Lib.Config.MapConfig;
+import org.moboxmc.MoBoxGame.Title.Util.PotionTypeResolver;
 
 import java.net.URL;
 import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -58,6 +66,149 @@ public class TitleSettingsTest {
         assertEquals(54,settings.getMenuSettings().getSize());
         assertEquals(49,settings.getMenuSettings().getCloseSlot());
         assertEquals("BARRIER",settings.getMenuSettings().getCloseMaterial());
+    }
+
+    @Test
+    public void featureSwitchesDefaultToOff() throws Exception {
+        TitleSettings settings = TitleSettings.load(config("moboxgame/title/config.yml"));
+
+        assertFalse(settings.isParticlesEnabled());
+        assertFalse(settings.isBuffsEnabled());
+        assertFalse(settings.getCatalog().hasParticleDefinitions());
+        assertFalse(settings.getCatalog().hasBuffDefinitions());
+        assertTrue(settings.getWarnings().isEmpty());
+    }
+
+    @Test
+    public void particleAndBuffDefinitionsAreParsed() {
+        Map<String,Object> particle = map(
+                "enabled",Boolean.TRUE,
+                "type","FLAME",
+                "count",Integer.valueOf(12),
+                "spread",Double.valueOf(0.5D),
+                "speed",Double.valueOf(0.02D),
+                "y-offset",Double.valueOf(1.5D),
+                "refresh-interval-seconds",Integer.valueOf(2),
+                "self-only",Boolean.TRUE,
+                "permission","moboxgame.title.particles");
+        Map<String,Object> buff = map(
+                "enabled",Boolean.TRUE,
+                "type","SPEED",
+                "amplifier",Integer.valueOf(1),
+                "ambient",Boolean.TRUE,
+                "particles",Boolean.FALSE,
+                "refresh-interval-seconds",Integer.valueOf(3),
+                "permission","moboxgame.title.buffs.speed");
+        Map<String,Object> rival = map(
+                "type","HASTE",
+                "amplifier",Integer.valueOf(0),
+                "ambient",Boolean.FALSE,
+                "particles",Boolean.FALSE,
+                "refresh-interval-seconds",Integer.valueOf(5));
+        Map<String,Object> title = baseTitleMap();
+        title.put("particles",particle);
+        title.put("buffs",new ArrayList<Object>(Arrays.<Object>asList(buff,rival)));
+
+        TitleSettings settings = TitleSettings.load(configWithFeatures(true,true,title,null));
+        ParticleDefinition parsedParticle = settings.getCatalog().getDefinition("player")
+                .getParticleDefinition();
+        List<BuffDefinition> parsedBuffs = settings.getCatalog().getDefinition("player")
+                .getBuffDefinitions();
+
+        assertTrue(settings.isParticlesEnabled());
+        assertTrue(settings.isBuffsEnabled());
+        assertNotNull(parsedParticle);
+        assertEquals("FLAME",parsedParticle.getType());
+        assertEquals(12,parsedParticle.getCount());
+        assertEquals(0.5D,parsedParticle.getSpread(),0.0001D);
+        assertEquals(0.02D,parsedParticle.getSpeed(),0.0001D);
+        assertEquals(1.5D,parsedParticle.getYOffset(),0.0001D);
+        assertEquals(2,parsedParticle.getRefreshIntervalSeconds());
+        assertTrue(parsedParticle.isSelfOnly());
+        assertEquals("moboxgame.title.particles",parsedParticle.getPermission());
+        assertEquals(2,parsedBuffs.size());
+        assertEquals("SPEED",parsedBuffs.get(0).getConfiguredType());
+        assertEquals(1,parsedBuffs.get(0).getAmplifier());
+        assertTrue(parsedBuffs.get(0).isAmbient());
+        assertFalse(parsedBuffs.get(0).hasParticles());
+        assertEquals(80,parsedBuffs.get(0).getDurationTicks());
+        assertEquals("moboxgame.title.buffs.speed",parsedBuffs.get(0).getPermission());
+        assertNotNull(PotionTypeResolver.resolve("STRENGTH"));
+        assertNotNull(PotionTypeResolver.resolve("HASTE"));
+        assertNotNull(PotionTypeResolver.resolve("DAMAGE_RESISTANCE"));
+    }
+
+    @Test
+    public void invalidFeatureConfigDegradesWithWarnings() {
+        Map<String,Object> particle = map(
+                "enabled",Boolean.TRUE,
+                "type","FLAME",
+                "count",Integer.valueOf(999),
+                "spread","not-a-number");
+        Map<String,Object> invalidBuff = map("type","NOT_A_REAL_EFFECT");
+        Map<String,Object> validBuff = map(
+                "type","SPEED",
+                "amplifier","bad-amplifier");
+        Map<String,Object> invalidEnabledBuff = map(
+                "enabled","maybe",
+                "type","REGENERATION");
+        Map<String,Object> title = baseTitleMap();
+        title.put("particles",particle);
+        title.put("buffs",new ArrayList<Object>(Arrays.<Object>asList(
+                invalidBuff,validBuff,invalidEnabledBuff)));
+        Map<String,Object> missingTypeTitle = baseTitleMap();
+        missingTypeTitle.put("particles",map("enabled",Boolean.TRUE));
+
+        TitleSettings settings = TitleSettings.load(
+                configWithFeatures(true,true,title,missingTypeTitle));
+        ParticleDefinition parsedParticle = settings.getCatalog().getDefinition("player")
+                .getParticleDefinition();
+
+        assertNotNull(parsedParticle);
+        assertEquals(100,parsedParticle.getCount());
+        assertEquals(0.25D,parsedParticle.getSpread(),0.0001D);
+        assertNull(settings.getCatalog().getDefinition("vip").getParticleDefinition());
+        assertEquals(1,settings.getCatalog().getDefinition("player").getBuffDefinitions().size());
+        assertEquals(0,settings.getCatalog().getDefinition("player")
+                .getBuffDefinitions().get(0).getAmplifier());
+        assertTrue(settings.getWarnings().size() >= 5);
+        assertTrue(settings.getWarnings().toString().contains("count"));
+        assertTrue(settings.getWarnings().toString().contains("NOT_A_REAL_EFFECT"));
+        assertTrue(settings.getWarnings().toString().contains("player.buffs[2].enabled"));
+        assertTrue(settings.getWarnings().toString().contains("vip.particles.type"));
+    }
+
+    private org.moboxmc.MoBoxGame.Lib.Config.Config configWithFeatures(boolean particles,
+            boolean buffs,Map<String,Object> playerTitle,Map<String,Object> vipTitle) {
+        Map<String,Object> root = map("config-version",Integer.valueOf(1));
+        root.put("features",map(
+                "particles",map("enabled",Boolean.valueOf(particles)),
+                "buffs",map("enabled",Boolean.valueOf(buffs))));
+        Map<String,Object> titleMap = new LinkedHashMap<String,Object>();
+        titleMap.put("player",playerTitle == null ? baseTitleMap() : playerTitle);
+        if (vipTitle != null) {
+            titleMap.put("vip",vipTitle);
+        }
+        root.put("titles",titleMap);
+        return new MapConfig(root);
+    }
+
+    private Map<String,Object> baseTitleMap() {
+        return map(
+                "display-name","玩家",
+                "prefix","&a[玩家] ",
+                "priority",Integer.valueOf(0),
+                "always-unlocked",Boolean.TRUE,
+                "material","WOOL",
+                "data",Integer.valueOf(5));
+    }
+
+    private Map<String,Object> map(Object... pairs) {
+        Map<String,Object> result = new LinkedHashMap<String,Object>();
+        for (int i = 0; i + 1 < pairs.length; i += 2) {
+            result.put(String.valueOf(pairs[i]),pairs[i + 1]);
+        }
+        return result;
     }
 
     private YamlConfig config(String resource) throws Exception {

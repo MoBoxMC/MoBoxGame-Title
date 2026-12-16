@@ -2,6 +2,10 @@ package org.moboxmc.MoBoxGame.Title.Config;
 
 import org.moboxmc.MoBoxGame.Lib.Config.Config;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 /**
  * 主配置快照。
  */
@@ -19,15 +23,19 @@ public final class TitleSettings {
     private final boolean placeholderApiEnabled;
     private final boolean tabEnabled;
     private final boolean tabPlaceholderKeys;
+    private final boolean particlesEnabled;
+    private final boolean buffsEnabled;
     private final TitleCatalog catalog;
     private final TitleMenuSettings menuSettings;
+    private final List<String> warnings;
 
     private TitleSettings(int configVersion,String messagesFile,String storageFile,
                           boolean applyDisplayName,boolean applyPlayerListName,
                           int onlineCacheSeconds,int databaseRetrySeconds,int dirtyFlushSeconds,
                           int cacheRetentionSeconds,boolean luckPermsEnabled,
                           boolean placeholderApiEnabled,boolean tabEnabled,boolean tabPlaceholderKeys,
-                          TitleCatalog catalog,TitleMenuSettings menuSettings) {
+                          boolean particlesEnabled,boolean buffsEnabled,
+                          TitleCatalog catalog,TitleMenuSettings menuSettings,List<String> warnings) {
         this.configVersion = configVersion;
         this.messagesFile = messagesFile;
         this.storageFile = storageFile;
@@ -41,8 +49,13 @@ public final class TitleSettings {
         this.placeholderApiEnabled = placeholderApiEnabled;
         this.tabEnabled = tabEnabled;
         this.tabPlaceholderKeys = tabPlaceholderKeys;
+        this.particlesEnabled = particlesEnabled;
+        this.buffsEnabled = buffsEnabled;
         this.catalog = catalog;
         this.menuSettings = menuSettings;
+        this.warnings = warnings == null || warnings.isEmpty()
+                ? Collections.<String>emptyList()
+                : Collections.unmodifiableList(new ArrayList<String>(warnings));
     }
 
     public static TitleSettings load(Config config) {
@@ -66,6 +79,8 @@ public final class TitleSettings {
         if (cacheRetention < 30 || cacheRetention > 86400) {
             throw new IllegalArgumentException("refresh.cache-retention-seconds 必须位于 30-86400");
         }
+        List<String> warnings = new ArrayList<String>();
+        TitleCatalog catalog = TitleCatalog.fromConfig(config,warnings);
         return new TitleSettings(
                 version,
                 config.getString("messages.file","messages.yml"),
@@ -77,8 +92,11 @@ public final class TitleSettings {
                 config.getBoolean("integrations.placeholder-api.enabled",true),
                 config.getBoolean("integrations.tab.enabled",true),
                 config.getBoolean("integrations.tab.placeholder-keys",true),
-                TitleCatalog.fromConfig(config),
-                TitleMenuSettings.load(config)
+                config.getBoolean("features.particles.enabled",false),
+                config.getBoolean("features.buffs.enabled",false),
+                catalog,
+                TitleMenuSettings.load(config),
+                warnings
         );
     }
 
@@ -134,11 +152,23 @@ public final class TitleSettings {
         return tabPlaceholderKeys;
     }
 
+    public boolean isParticlesEnabled() {
+        return particlesEnabled;
+    }
+
+    public boolean isBuffsEnabled() {
+        return buffsEnabled;
+    }
+
     public TitleCatalog getCatalog() {
         return catalog;
     }
 
     public TitleMenuSettings getMenuSettings() {
         return menuSettings;
+    }
+
+    public List<String> getWarnings() {
+        return warnings;
     }
 }

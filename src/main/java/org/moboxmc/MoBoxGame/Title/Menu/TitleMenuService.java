@@ -70,17 +70,18 @@ public final class TitleMenuService {
         Material material;
         int data;
         if (selected) {
-            material = MaterialUtil.resolve(menu.getSelectedMaterial(),Material.EMERALD);
             data = menu.getSelectedData();
+            material = MaterialUtil.resolve(menu.getSelectedMaterial(),Material.EMERALD,data);
         } else if (!unlocked) {
-            material = MaterialUtil.resolve(menu.getLockedMaterial(),Material.STAINED_GLASS_PANE);
             data = menu.getLockedData();
+            Material paneFallback = MaterialUtil.resolve("STAINED_GLASS_PANE",Material.PAPER,data);
+            material = MaterialUtil.resolve(menu.getLockedMaterial(),paneFallback,data);
         } else if (menu.isKeepTitleMaterial()) {
-            material = MaterialUtil.resolve(definition.getMaterial(),Material.PAPER);
             data = definition.getData();
+            material = MaterialUtil.resolve(definition.getMaterial(),Material.PAPER,data);
         } else {
-            material = MaterialUtil.resolve(menu.getUnlockedFallbackMaterial(),Material.PAPER);
             data = menu.getUnlockedFallbackData();
+            material = MaterialUtil.resolve(menu.getUnlockedFallbackMaterial(),Material.PAPER,data);
         }
         ItemStack item = new ItemStack(material,1,(short)data);
         ItemMeta meta = item.getItemMeta();
@@ -107,7 +108,8 @@ public final class TitleMenuService {
     }
 
     private ItemStack buildCloseItem(TitleMenuSettings menu) {
-        Material material = MaterialUtil.resolve(menu.getCloseMaterial(),Material.BARRIER);
+        Material material = MaterialUtil.resolve(menu.getCloseMaterial(),Material.BARRIER,
+                menu.getCloseData());
         ItemStack item = new ItemStack(material,1,(short)menu.getCloseData());
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {

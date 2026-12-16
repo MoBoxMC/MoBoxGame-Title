@@ -27,7 +27,7 @@ try {
     if ($SkipTests) {
         & $mvn -B clean package -DskipTests
     } else {
-        & $mvn -B clean package
+        & $mvn -B clean verify
     }
     if ($LASTEXITCODE -ne 0) {
         Write-Host "构建失败，退出码：$LASTEXITCODE"

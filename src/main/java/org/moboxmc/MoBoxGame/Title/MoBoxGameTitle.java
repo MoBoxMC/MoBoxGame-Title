@@ -73,6 +73,7 @@ public final class MoBoxGameTitle extends JavaPlugin {
             resourceService = new PluginResourceService(this);
             configService = new PluginConfigService(resourceService,CONFIG_RESOURCE,MESSAGES_RESOURCE);
             settings = TitleSettings.load(configService.getConfig());
+            logConfigWarnings(settings);
             messages = new YamlMessageService(configService.getMessages());
             prepareStorageTemplates(settings);
             Path mysqlPath = resolveDataFile(settings.getStorageFile(),"mysql.yml");
@@ -136,6 +137,7 @@ public final class MoBoxGameTitle extends JavaPlugin {
     public synchronized void reloadRuntimeConfig() throws Exception {
         configService.reload();
         TitleSettings newSettings = TitleSettings.load(configService.getConfig());
+        logConfigWarnings(newSettings);
         MessageService newMessages = new YamlMessageService(configService.getMessages());
         prepareStorageTemplates(newSettings);
         Path mysqlPath = resolveDataFile(newSettings.getStorageFile(),"mysql.yml");
@@ -148,6 +150,15 @@ public final class MoBoxGameTitle extends JavaPlugin {
         titleService.reload(newSettings,newMessages);
         reconcileOptionalIntegrations();
         logger.info("MoBoxGame-Title 配置与消息已重新加载");
+    }
+
+    private void logConfigWarnings(TitleSettings currentSettings) {
+        if (currentSettings == null || logger == null) {
+            return;
+        }
+        for (String warning : currentSettings.getWarnings()) {
+            logger.warn("配置警告：" + warning);
+        }
     }
 
     private void reconcileOptionalIntegrations() {

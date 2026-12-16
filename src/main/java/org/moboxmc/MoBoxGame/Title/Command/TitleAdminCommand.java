@@ -16,6 +16,7 @@ import org.moboxmc.MoBoxGame.Title.Service.TitleServiceImpl;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -69,6 +70,11 @@ public final class TitleAdminCommand implements CommandExecutor, TabCompleter {
         try {
             plugin.reloadRuntimeConfig();
             plugin.send(sender,"admin.reload-success");
+            int warningCount = plugin.getTitleService().getSettings().getWarnings().size();
+            if (warningCount > 0) {
+                plugin.send(sender,"admin.reload-warnings",
+                        Collections.<String,Object>singletonMap("count",Integer.valueOf(warningCount)));
+            }
         } catch (Exception e) {
             plugin.logError("头衔配置重载失败",e);
             plugin.send(sender,"admin.reload-failed");
@@ -92,6 +98,8 @@ public final class TitleAdminCommand implements CommandExecutor, TabCompleter {
                 plugin.isPlaceholderApiRegistered(),messages));
         values.put("tab",integrationStatus(service.getSettings().isTabEnabled(),
                 plugin.isTabRegistered(),messages));
+        values.put("particles",featureStatus(service.getSettings().isParticlesEnabled(),messages));
+        values.put("buffs",featureStatus(service.getSettings().isBuffsEnabled(),messages));
         values.put("default_title",service.getSettings().getCatalog().getDefaultTitle().getDisplayName());
         values.put("title_count",service.getSettings().getCatalog().asList().size());
         for (String line : plugin.messageLines("admin.status",values)) {
@@ -105,6 +113,10 @@ public final class TitleAdminCommand implements CommandExecutor, TabCompleter {
             return messages.get("admin.integration-disabled");
         }
         return messages.get(available ? "admin.integration-connected" : "admin.integration-unavailable");
+    }
+
+    private String featureStatus(boolean enabled,MessageService messages) {
+        return messages.get(enabled ? "admin.feature-enabled" : "admin.feature-disabled");
     }
 
     private boolean clear(final CommandSender sender,String[] args) {

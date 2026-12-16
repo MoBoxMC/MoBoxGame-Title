@@ -2,6 +2,9 @@ package org.moboxmc.MoBoxGame.Title.Config;
 
 import org.moboxmc.MoBoxGame.Lib.Message.ColorCode;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -19,10 +22,21 @@ public final class TitleDefinition {
     private final String source;
     private final String material;
     private final int data;
+    private final ParticleDefinition particleDefinition;
+    private final List<BuffDefinition> buffDefinitions;
 
     public TitleDefinition(String id, String displayName, String prefix, String color,
                            String group, String permission, int priority,
                            boolean alwaysUnlocked, String source, String material, int data) {
+        this(id,displayName,prefix,color,group,permission,priority,alwaysUnlocked,source,
+                material,data,null,Collections.<BuffDefinition>emptyList());
+    }
+
+    public TitleDefinition(String id, String displayName, String prefix, String color,
+                           String group, String permission, int priority,
+                           boolean alwaysUnlocked, String source, String material, int data,
+                           ParticleDefinition particleDefinition,
+                           List<BuffDefinition> buffDefinitions) {
         this.id = require(id,"头衔 ID");
         this.displayName = require(displayName,"display-name");
         this.prefix = prefix == null ? "" : prefix.trim();
@@ -34,6 +48,10 @@ public final class TitleDefinition {
         this.source = source == null || source.trim().isEmpty() ? "配置文件" : source.trim();
         this.material = material == null || material.trim().isEmpty() ? "PAPER" : material.trim();
         this.data = data < 0 ? 0 : data;
+        this.particleDefinition = particleDefinition;
+        this.buffDefinitions = buffDefinitions == null || buffDefinitions.isEmpty()
+                ? Collections.<BuffDefinition>emptyList()
+                : Collections.unmodifiableList(new ArrayList<BuffDefinition>(buffDefinitions));
     }
 
     private static String require(String value,String field) {
@@ -98,6 +116,22 @@ public final class TitleDefinition {
 
     public int getData() {
         return data;
+    }
+
+    public ParticleDefinition getParticleDefinition() {
+        return particleDefinition;
+    }
+
+    public boolean hasParticleDefinition() {
+        return particleDefinition != null;
+    }
+
+    public List<BuffDefinition> getBuffDefinitions() {
+        return buffDefinitions;
+    }
+
+    public boolean hasBuffDefinitions() {
+        return !buffDefinitions.isEmpty();
     }
 
     public boolean hasGroup() {

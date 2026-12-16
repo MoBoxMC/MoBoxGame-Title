@@ -45,6 +45,7 @@ public final class TitleServiceImpl implements TitleApi {
     private final Database database;
     private final TitleRepository repository;
     private final LuckPermsHook luckPerms;
+    private final TitleEffectService effectService;
     private final ConcurrentHashMap<UUID,PlayerTitleState> states;
     private final ConcurrentHashMap<UUID,String> appliedDisplayNames;
     private final Set<UUID> inFlight;
@@ -67,6 +68,7 @@ public final class TitleServiceImpl implements TitleApi {
         this.database = database;
         this.repository = repository;
         this.luckPerms = luckPerms;
+        this.effectService = new TitleEffectService(plugin,this,settings);
         this.states = new ConcurrentHashMap<UUID,PlayerTitleState>();
         this.appliedDisplayNames = new ConcurrentHashMap<UUID,String>();
         this.inFlight = Collections.newSetFromMap(new ConcurrentHashMap<UUID,Boolean>());
@@ -85,6 +87,7 @@ public final class TitleServiceImpl implements TitleApi {
             }
         });
         scheduleRuntimeTasks();
+        effectService.start();
     }
 
     public synchronized void reload(TitleSettings newSettings,MessageService newMessages) {
@@ -96,6 +99,7 @@ public final class TitleServiceImpl implements TitleApi {
         for (Player player : Bukkit.getOnlinePlayers()) {
             applyDisplayName(player,true);
         }
+        effectService.reload(newSettings);
     }
 
     private void scheduleRuntimeTasks() {
@@ -152,10 +156,12 @@ public final class TitleServiceImpl implements TitleApi {
         states.put(playerId,state);
         appliedDisplayNames.remove(playerId);
         applyDisplayName(player,true);
+        effectService.onJoin(player);
         queueRefresh(playerId,player.getName(),false);
     }
 
     public void onQuit(final Player player) {
+        effectService.onQuit(player);
         UUID playerId = player.getUniqueId();
         PlayerTitleState state = states.get(playerId);
         if (state != null) {
@@ -530,6 +536,7 @@ public final class TitleServiceImpl implements TitleApi {
                 Player player = Bukkit.getPlayer(playerId);
                 if (player != null) {
                     applyDisplayName(player,true);
+                    effectService.onTitleChanged(player);
                 }
             }
         });
@@ -556,6 +563,7 @@ public final class TitleServiceImpl implements TitleApi {
         }
         cancelRuntimeTasks();
         flushDirty();
+        effectService.shutdown();
         shuttingDown.set(true);
         executor.shutdown();
         try {
@@ -602,6 +610,10 @@ public final class TitleServiceImpl implements TitleApi {
 
     public boolean isLuckPermsAvailable() {
         return luckPerms != null && luckPerms.isAvailable();
+    }
+
+    public TitleEffectService getEffectService() {
+        return effectService;
     }
 
     public Database getDatabase() {
