@@ -40,7 +40,8 @@ jobs:
             echo "MoBoxGame-Title must release resources through JavaPlugin#getResource"
             exit 1
           fi
-      - name: Verify JAR contents and Java 8 bytecode        run: |
+      - name: Verify JAR contents and Java 8 bytecode
+        run: |
           test -f target/MoBoxGame-Title.jar
           jar tf target/MoBoxGame-Title.jar | grep -qx 'plugin.yml'
           jar tf target/MoBoxGame-Title.jar | grep -qx 'moboxgame/title/config.yml'
