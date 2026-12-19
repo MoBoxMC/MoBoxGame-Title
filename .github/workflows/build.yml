@@ -30,6 +30,15 @@ jobs:
         run: |
           chmod +x .deps/MoBoxGame-Lib/mvnw
           .deps/MoBoxGame-Lib/mvnw -B -f .deps/MoBoxGame-Lib/pom.xml install -DskipTests
+      - name: Checkout MoBoxGame-Menu
+        uses: actions/checkout@v4
+        with:
+          repository: MoBoxMC/MoBoxGame-Menu
+          path: .deps/MoBoxGame-Menu
+      - name: Install MoBoxGame-Menu
+        run: |
+          chmod +x .deps/MoBoxGame-Menu/mvnw
+          .deps/MoBoxGame-Menu/mvnw -B -f .deps/MoBoxGame-Menu/pom.xml install -DskipTests
       - name: Build and test
         run: |
           chmod +x mvnw
@@ -50,6 +59,10 @@ jobs:
           jar tf target/MoBoxGame-Title.jar | grep -qx 'moboxgame/title/schema.sql'
           if jar tf target/MoBoxGame-Title.jar | grep -q '^org/moboxmc/MoBoxGame/Lib/'; then
             echo "MoBoxGame-Title must not bundle MoBoxGame-Lib classes"
+            exit 1
+          fi
+          if jar tf target/MoBoxGame-Title.jar | grep -q '^org/moboxmc/MoBoxGame/Menu/'; then
+            echo "MoBoxGame-Title must not bundle MoBoxGame-Menu classes"
             exit 1
           fi
           if jar tf target/MoBoxGame-Title.jar | grep -Eq '^org/bukkit/|^org/spigotmc/|^me/clip/|^net/luckperms/'; then

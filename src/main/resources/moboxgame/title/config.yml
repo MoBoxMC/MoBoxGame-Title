@@ -54,11 +54,13 @@ display:
   apply-player-list-name: false
 
 # 菜单设置。
+# 头衔业务配置仍由本文件管理；箱子、会话、点击/拖拽保护和分页由 MoBoxGame-Menu 渲染。
+# 生产环境必须同时安装 MoBoxGame-Lib 与 MoBoxGame-Menu。
 menu:
   # 菜单大小，必须是 9 的倍数，范围 9-54。
   size: 54
 
-  # 关闭按钮位置，槽位从 0 开始。
+  # 关闭按钮位置，槽位从 0 开始。该槽位始终保留，不会被头衔按钮占用。
   close-slot: 49
 
   # 关闭按钮物品。
@@ -78,6 +80,9 @@ menu:
   # 当前选中头衔使用的物品。
   selected-material: "EMERALD"
   selected-data: 0
+
+  # 头衔数量超过可用内容槽位时，Menu 会自动启用分页，
+  # 并在关闭按钮附近预留上一页/下一页槽位；关闭按钮位置保持不变。
 
 # 头衔定义。
 # 键名是头衔 ID，只能包含字母、数字、下划线和短横线，最长 32 个字符。

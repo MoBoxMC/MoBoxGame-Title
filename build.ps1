@@ -1,5 +1,6 @@
-param(
+﻿param(
     [switch]$SkipTests,
+    [switch]$SkipMenuInstall,
     [string]$LocalRepository = (Join-Path (Split-Path -Parent $PSScriptRoot) ".m2repo")
 )
 
@@ -24,6 +25,20 @@ if ([string]::IsNullOrEmpty($originalMavenOpts)) {
 
 Push-Location $root
 try {
+    $menuRoot = Join-Path (Split-Path -Parent $root) "MoBoxGame-Menu"
+    if (-not $SkipMenuInstall -and (Test-Path -LiteralPath $menuRoot)) {
+        $menuMvn = Join-Path $menuRoot "mvnw.cmd"
+        if (-not (Test-Path -LiteralPath $menuMvn)) {
+            Write-Host "找不到 Menu Maven Wrapper：$menuMvn"
+            exit 1
+        }
+        Write-Host "安装本地 MoBoxGame-Menu 0.1.0 到共享仓库"
+        & $menuMvn -B -f (Join-Path $menuRoot "pom.xml") install -DskipTests
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "MoBoxGame-Menu 安装失败，退出码：$LASTEXITCODE"
+            exit $LASTEXITCODE
+        }
+    }
     if ($SkipTests) {
         & $mvn -B clean package -DskipTests
     } else {

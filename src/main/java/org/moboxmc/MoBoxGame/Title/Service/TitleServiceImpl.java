@@ -17,6 +17,7 @@ import org.moboxmc.MoBoxGame.Title.Database.StoredSelection;
 import org.moboxmc.MoBoxGame.Title.Database.TitleRepository;
 import org.moboxmc.MoBoxGame.Title.Integration.LuckPermsHook;
 import org.moboxmc.MoBoxGame.Title.MoBoxGameTitle;
+import org.moboxmc.MoBoxGame.Title.Menu.TitleMenuView;
 import org.moboxmc.MoBoxGame.Title.Model.PlayerTitleState;
 
 import java.util.ArrayList;
@@ -40,7 +41,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * 头衔缓存、解锁、选择与展示的唯一服务实现。
  */
-public final class TitleServiceImpl implements TitleApi {
+public final class TitleServiceImpl implements TitleApi, TitleMenuView {
     private final MoBoxGameTitle plugin;
     private final Database database;
     private final TitleRepository repository;

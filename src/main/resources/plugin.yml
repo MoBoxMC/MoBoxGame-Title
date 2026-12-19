@@ -1,12 +1,13 @@
 name: MoBoxGame-Title
 main: org.moboxmc.MoBoxGame.Title.MoBoxGameTitle
-version: 0.3.0
+version: 0.4.0
 author: MoBoxMC
 description: MoBoxGame 跨服头衔选择与展示插件
 website: https://github.com/MoBoxMC/MoBoxGame-Title
 load: POSTWORLD
 depend: [MoBoxGame-Lib]
-softdepend: [LuckPerms, PlaceholderAPI, MoBoxGame-Tab, MoBoxGame-Points]
+# 生产必须同时安装 MoBoxGame-Menu；设为 softdepend 是为了缺失时 Title 仍可启动并禁用菜单功能。
+softdepend: [MoBoxGame-Menu, LuckPerms, PlaceholderAPI, MoBoxGame-Tab, MoBoxGame-Points]
 
 commands:
   titles:

@@ -7,7 +7,7 @@ MoBoxGame 系列 Spigot 1.8.8 跨服头衔插件。玩家可以通过菜单选�
 - 默认所有玩家拥有绿色“玩家”头衔。
 - 内置 VIP、VIP+、SVIP、SVIP+、MVP、MVP+、管理员头衔，可自由增加、删除或重命名。
 - 头衔通过 LuckPerms 组名或权限节点解锁，两者可以同时配置。
-- `/titles` 与 `/title` 打开图形化选择菜单。
+- `/titles` 与 `/title` 通过独立 `MoBoxGame-Menu` 打开图形化选择菜单。
 - 选择结果写入共享 MySQL，支持多个 Spigot 实例。
 - 数据库不可用时继续使用默认头衔和内存缓存，后台自动重试，不阻塞服务器主线程。
 - 提供 PlaceholderAPI 变量、MoBoxGame-Tab 头衔来源和 Bukkit ServicesManager 稳定 API。
@@ -16,12 +16,14 @@ MoBoxGame 系列 Spigot 1.8.8 跨服头衔插件。玩家可以通过菜单选�
 - 六个 VIP 等级头衔默认配置与称号颜色对应的少量头顶彩色尘埃粒子，开启粒子总开关后生效。
 - 仅当前选中头衔的粒子/Buff 生效，换称号立即切换，关闭功能或下线时清理本插件施加的效果。
 - 兼容 Spigot 1.8.8 与 Paper 26.3：粒子通过反射兼容新旧 API，菜单元数据材质自动映射为对应颜色物品。
+- 菜单会话、点击/拖拽/数字键保护、关闭与分页由 `MoBoxGame-Menu` 统一处理，Title 只提供头衔业务图标与点击结果。
 
 ## 适用范围
 
 - Spigot 1.8.8 与 Paper 26.3
 - Java 8 字节码（Spigot 1.8.8 运行于 Java 8；Paper 26.3 按服务端要求运行于更高版本 Java）
 - `MoBoxGame-Lib-Spigot`
+- `MoBoxGame-Menu` 0.1.0
 - MySQL 5.5 及以上版本
 
 建议安装在大厅服和所有需要显示头衔的小游戏服。不需要安装到 Login 或 BungeeCord。
@@ -29,17 +31,20 @@ MoBoxGame 系列 Spigot 1.8.8 跨服头衔插件。玩家可以通过菜单选�
 ## 安装
 
 1. 将 `MoBoxGame-Lib-Spigot-*.jar` 放入服务器 `plugins` 目录。
-2. 将 `MoBoxGame-Title.jar` 放入同一个 `plugins` 目录。
-3. 确保服务器已经安装 `LuckPerms`。
-4. 启动一次服务器，插件会释放以下文件：
+2. 将 `MoBoxGame-Menu.jar` 放入同一个 `plugins` 目录。
+3. 将 `MoBoxGame-Title.jar` 放入同一个 `plugins` 目录。
+4. 确保服务器已经安装 `LuckPerms`。
+5. 启动一次服务器，插件会释放以下文件：
    - `plugins/MoBoxGame-Title/config.yml`
    - `plugins/MoBoxGame-Title/messages.yml`
    - `plugins/MoBoxGame-Title/mysql.yml`
    - `plugins/MoBoxGame-Title/schema.sql`
-5. 编辑 `mysql.yml`，填写共享数据库连接信息。
-6. 重启服务器。插件会异步检查数据库并按配置创建表。
+6. 编辑 `mysql.yml`，填写共享数据库连接信息。
+7. 重启服务器。插件会异步检查数据库并按配置创建表。
 
 `config.yml`、`messages.yml` 和 `schema.sql` 首次启动后不会覆盖已有文件，自定义注释和未知配置键会保留。修改普通配置后可执行 `/titleadmin reload`；MySQL 连接参数、数据库名和表前缀修改后需要重启服务器。
+
+生产环境必须同时安装 `MoBoxGame-Lib` 与 `MoBoxGame-Menu`。缺少 Menu 时 Title 仍会启动并保留头衔 API、PlaceholderAPI/Tab 占位符和显示能力，但 `/titles` 会提示菜单不可用，控制台会记录明确警告；不会出现空菜单或假成功。
 
 如果使用本插件替换旧 PlayerTitle，请先移除旧 PlayerTitle 插件，再启动装有 `MoBoxGame-Title` 的服务器，避免两套插件同时改写头衔和效果。只迁移头衔文字、解锁规则、粒子与 Buff 配置，不导入旧插件的玩家已选称号数据；玩家首次进入时会按本插件的默认/最高优先级规则重新选择。
 
@@ -47,8 +52,8 @@ MoBoxGame 系列 Spigot 1.8.8 跨服头衔插件。玩家可以通过菜单选�
 
 | 命令 | 说明 | 权限 |
 | --- | --- | --- |
-| `/titles` | 打开自己的头衔选择菜单 | `moboxgame.title.use` |
-| `/title` | `/titles` 的别名 | `moboxgame.title.use` |
+| `/titles` | 打开自己的头衔选择菜单 | `moboxgame.title.use` + `moboxgame.menu.use` |
+| `/title` | `/titles` 的别名 | `moboxgame.title.use` + `moboxgame.menu.use` |
 | `/titleadmin reload` | 重载头衔配置与消息 | `moboxgame.title.admin.reload` |
 | `/titleadmin status` | 查看数据库、缓存、可选插件与粒子/Buff 开关状态 | `moboxgame.title.admin.status` |
 | `/titleadmin clear <玩家>` | 清除玩家选择并恢复默认头衔 | `moboxgame.title.admin.clear` |
@@ -73,6 +78,17 @@ MoBoxGame 系列 Spigot 1.8.8 跨服头衔插件。玩家可以通过菜单选�
 | `moboxgame.title.mvp_plus` | 无 | 推荐的 MVP+ 头衔解锁节点 |
 
 头衔内的 `particles.permission` 与 `buffs[].permission` 可填写任意 LuckPerms 权限节点，用于额外限制粒子或单个 Buff；留空表示不额外判权。它们不是命令权限，默认不需要在 `plugin.yml` 中声明。
+
+`moboxgame.menu.use` 由 `MoBoxGame-Menu` 提供，默认所有玩家拥有。只授予 `moboxgame.title.use` 而未授予 Menu 使用权限时，菜单会被 Menu 插件拒绝并给出权限提示。
+
+## 菜单集成
+
+- Title 的 `config.yml > menu` 继续管理菜单大小、关闭槽位、选中/锁定/未锁定物品及 data；不会把头衔业务定义迁移到 Menu 插件。
+- 关闭按钮固定在 `menu.close-slot`，头衔按钮自动避开该槽位。
+- 当前 8 个头衔会安全显示在 54 格菜单中；头衔数量超过可用内容槽位时自动分页，关闭按钮和翻页按钮不会互相覆盖。
+- 顶层点击、拖拽、Shift 点击、数字键和玩家背包交互由 Menu 统一取消；Title 不再注册自己的 Holder/Listener。
+- 点击已解锁头衔仍调用原有 `setTitle`，成功、已选、锁定提示以及菜单刷新行为保持不变。
+- `/titleadmin reload` 会注销并重新注册 Title Provider，旧菜单会话被关闭，不残留旧配置槽位。
 
 ## LuckPerms 配置
 
@@ -394,6 +410,14 @@ API 特性：
 ### 玩家列表名称被其他插件覆盖
 
 多个 Tab 插件同时写入玩家列表名会互相覆盖。建议只保留一个 Tab 插件，并把它配置为使用本插件提供的占位符。
+
+### `/titles` 提示菜单不可用
+
+确认 `plugins/` 中同时安装了 `MoBoxGame-Menu.jar`，并且 Menu 已成功启用。执行 `/titleadmin status` 查看 `MoBoxGame-Menu` 状态；缺少 Menu 时 Title 仍可使用头衔 API 和占位符，但菜单功能会按依赖状态禁用。
+
+### 点击菜单时提示没有权限
+
+`/titles` 同时需要 `moboxgame.title.use` 和 Menu 的 `moboxgame.menu.use`。后者默认授予所有玩家；如果服务器限制了默认权限，需要给对应玩家或组补上。
 
 ### 粒子没有出现
 

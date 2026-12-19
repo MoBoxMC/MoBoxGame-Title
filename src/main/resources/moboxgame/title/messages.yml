@@ -31,6 +31,11 @@ menu:
   close-name: "&c关闭"
   close-lore:
     - "&7点击关闭头衔菜单"
+  previous-page: "&e上一页"
+  next-page: "&e下一页"
+  page-lore:
+    - "&7第 &f{page}&7/&f{total_pages}&7 页"
+  unavailable: "&c头衔菜单暂不可用：请安装并启用 MoBoxGame-Menu。"
   requirement-always: "所有玩家"
   requirement-group: "LuckPerms 组 {group}"
   requirement-permission: "权限节点 {permission}"
@@ -66,6 +71,7 @@ admin:
     - "&7LuckPerms：&f{luckperms}"
     - "&7PlaceholderAPI：&f{papi}"
     - "&7MoBoxGame-Tab：&f{tab}"
+    - "&7MoBoxGame-Menu：&f{menu}"
     - "&7粒子表现：&f{particles}"
     - "&7Buff 功能：&f{buffs}"
     - "&7默认头衔：&f{default_title}"

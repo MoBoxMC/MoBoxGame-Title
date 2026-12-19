@@ -1,174 +1,158 @@
 package org.moboxmc.MoBoxGame.Title.Menu;
 
 import org.bukkit.Bukkit;
-import org.bukkit.Material;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.Inventory;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
-import org.moboxmc.MoBoxGame.Lib.Message.ColorCode;
-import org.moboxmc.MoBoxGame.Lib.Message.MessageService;
-import org.moboxmc.MoBoxGame.Title.API.TitleView;
-import org.moboxmc.MoBoxGame.Title.Config.TitleDefinition;
-import org.moboxmc.MoBoxGame.Title.Config.TitleMenuSettings;
-import org.moboxmc.MoBoxGame.Title.Config.TitleSettings;
-import org.moboxmc.MoBoxGame.Title.Model.PlayerTitleState;
-import org.moboxmc.MoBoxGame.Title.Service.TitleServiceImpl;
-import org.moboxmc.MoBoxGame.Title.Util.MaterialUtil;
+import org.bukkit.plugin.Plugin;
+import org.moboxmc.MoBoxGame.Lib.Platform.LibLogger;
+import org.moboxmc.MoBoxGame.Title.MoBoxGameTitle;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.lang.reflect.Constructor;
 
 /**
- * 构建和打开头衔菜单。
+ * 头衔菜单门面。
+ *
+ * <p>本类不直接引用 MoBoxGame-Menu 类型，确保 Menu 缺失时 Title 仍能启动并提供
+ * 头衔命令/API；菜单能力通过反射加载 {@link MenuTitleAdapter}。</p>
  */
 public final class TitleMenuService {
-    private final TitleServiceImpl service;
+    private static final String MENU_API_CLASS = "org.moboxmc.MoBoxGame.Menu.API.MenuApi";
+    private static final String MENU_ADAPTER_CLASS =
+            "org.moboxmc.MoBoxGame.Title.Menu.MenuTitleAdapter";
 
-    public TitleMenuService(TitleServiceImpl service) {
-        if (service == null) {
-            throw new IllegalArgumentException("头衔服务不能为空");
+    private final MoBoxGameTitle plugin;
+    private final TitleMenuView view;
+    private final boolean injectedHandle;
+    private TitleMenuHandle handle;
+    private boolean warnedUnavailable;
+
+    public TitleMenuService(MoBoxGameTitle plugin,TitleMenuView view) {
+        if (view == null) {
+            throw new IllegalArgumentException("头衔菜单数据源不能为空");
         }
-        this.service = service;
+        this.plugin = plugin;
+        this.view = view;
+        this.injectedHandle = false;
     }
 
-    public void open(Player player) {
-        TitleSettings settings = service.getSettings();
-        TitleMenuSettings menu = settings.getMenuSettings();
-        Map<Integer,String> slots = new LinkedHashMap<Integer,String>();
-        int slot = 0;
-        for (TitleDefinition definition : settings.getCatalog().asList()) {
-            while (slot == menu.getCloseSlot()) {
-                slot++;
+    TitleMenuService(MoBoxGameTitle plugin,TitleMenuView view,TitleMenuHandle handle) {
+        if (view == null) {
+            throw new IllegalArgumentException("头衔菜单数据源不能为空");
+        }
+        this.plugin = plugin;
+        this.view = view;
+        this.handle = handle;
+        this.injectedHandle = true;
+    }
+
+    public synchronized void initialize() {
+        if (injectedHandle) {
+            if (handle != null && !handle.register()) {
+                warn("MoBoxGame-Title 头衔菜单 Provider 注册失败，菜单功能已禁用");
+                handle = null;
             }
-            if (slot >= menu.getSize()) {
-                break;
+            return;
+        }
+        if (handle != null && handle.isAvailable()) {
+            return;
+        }
+        handle = loadHandle();
+        if (handle != null && !handle.register()) {
+            warn("MoBoxGame-Title 头衔菜单 Provider 注册失败，菜单功能已禁用");
+            handle = null;
+        }
+    }
+
+    /**
+     * 重新注册 Provider。Menu 注销会关闭对应会话，避免旧配置残留。
+     */
+    public synchronized void reload() {
+        if (injectedHandle) {
+            if (handle != null) {
+                handle.reload();
             }
-            slots.put(Integer.valueOf(slot),definition.getId());
-            slot++;
+            return;
         }
-        TitleMenuHolder holder = new TitleMenuHolder(slots);
-        Inventory inventory = Bukkit.createInventory(holder,menu.getSize(),
-                service.getMessages().get("menu.title"));
-        holder.setInventory(inventory);
-        PlayerTitleState state = service.getState(player.getUniqueId());
-        for (Map.Entry<Integer,String> entry : slots.entrySet()) {
-            inventory.setItem(entry.getKey().intValue(),buildTitleItem(state,entry.getValue(),menu));
+        if (handle != null) {
+            handle.shutdown();
+            handle = null;
         }
-        inventory.setItem(menu.getCloseSlot(),buildCloseItem(menu));
-        player.openInventory(inventory);
+        initialize();
     }
 
-    private ItemStack buildTitleItem(PlayerTitleState state,String titleId,TitleMenuSettings menu) {
-        TitleSettings settings = service.getSettings();
-        TitleDefinition definition = settings.getCatalog().getDefinition(titleId);
-        MessageService messages = service.getMessages();
-        boolean unlocked = state != null && state.getUnlockedIds().contains(titleId);
-        boolean selected = state != null && titleId.equals(state.getSelectedTitleId());
-        Material material;
-        int data;
-        if (selected) {
-            data = menu.getSelectedData();
-            material = MaterialUtil.resolve(menu.getSelectedMaterial(),Material.EMERALD,data);
-        } else if (!unlocked) {
-            data = menu.getLockedData();
-            Material paneFallback = MaterialUtil.resolve("STAINED_GLASS_PANE",Material.PAPER,data);
-            material = MaterialUtil.resolve(menu.getLockedMaterial(),paneFallback,data);
-        } else if (menu.isKeepTitleMaterial()) {
-            data = definition.getData();
-            material = MaterialUtil.resolve(definition.getMaterial(),Material.PAPER,data);
-        } else {
-            data = menu.getUnlockedFallbackData();
-            material = MaterialUtil.resolve(menu.getUnlockedFallbackMaterial(),Material.PAPER,data);
+    public synchronized void shutdown() {
+        if (handle != null) {
+            handle.shutdown();
+            handle = null;
         }
-        ItemStack item = new ItemStack(material,1,(short)data);
-        ItemMeta meta = item.getItemMeta();
-        if (meta != null) {
-            String name = ColorCode.translate(definition.getColor()) + definition.getDisplayName();
-            if (selected) {
-                name = "&a" + name;
+    }
+
+    public boolean isAvailable() {
+        return handle != null && handle.isAvailable();
+    }
+
+    public boolean open(Player player) {
+        TitleMenuHandle current = handle;
+        if (current == null || !current.isAvailable()) {
+            warnUnavailable();
+            if (player != null && plugin != null) {
+                plugin.send(player,"menu.unavailable");
             }
-            meta.setDisplayName(ColorCode.translate(name));
-            Map<String,Object> placeholders = new LinkedHashMap<String,Object>();
-            placeholders.put("name",definition.getDisplayName());
-            placeholders.put("title",definition.getDisplayName());
-            placeholders.put("id",definition.getId());
-            placeholders.put("status",statusText(messages,unlocked,selected));
-            placeholders.put("color",definition.getColoredColor());
-            placeholders.put("source",definition.getSource());
-            placeholders.put("priority",definition.getPriority());
-            placeholders.put("requirement",requirementText(messages,definition));
-            placeholders.put("action",actionText(messages,unlocked,selected));
-            meta.setLore(formatList(messages,messages.getList("menu.lore"),placeholders));
-            item.setItemMeta(meta);
+            return false;
         }
-        return item;
+        return current.open(player);
     }
 
-    private ItemStack buildCloseItem(TitleMenuSettings menu) {
-        Material material = MaterialUtil.resolve(menu.getCloseMaterial(),Material.BARRIER,
-                menu.getCloseData());
-        ItemStack item = new ItemStack(material,1,(short)menu.getCloseData());
-        ItemMeta meta = item.getItemMeta();
-        if (meta != null) {
-            MessageService messages = service.getMessages();
-            meta.setDisplayName(messages.get("menu.close-name"));
-            List<String> lore = new ArrayList<String>();
-            for (String line : messages.getList("menu.close-lore")) {
-                lore.add(line);
+    private TitleMenuHandle loadHandle() {
+        try {
+            Plugin menuPlugin = Bukkit.getPluginManager().getPlugin("MoBoxGame-Menu");
+            if (menuPlugin == null || !menuPlugin.isEnabled()) {
+                warn("MoBoxGame-Menu 未安装或未启用，头衔菜单功能已禁用；头衔命令/API 仍可使用");
+                return null;
             }
-            meta.setLore(lore);
-            item.setItemMeta(meta);
-        }
-        return item;
-    }
-
-    private String statusText(MessageService messages,boolean unlocked,boolean selected) {
-        if (selected) {
-            return messages.get("menu.status-selected");
-        }
-        return messages.get(unlocked ? "menu.status-unlocked" : "menu.status-locked");
-    }
-
-    private String actionText(MessageService messages,boolean unlocked,boolean selected) {
-        if (selected) {
-            return messages.get("menu.action-selected");
-        }
-        return messages.get(unlocked ? "menu.action-unlocked" : "menu.action-locked");
-    }
-
-    private String requirementText(MessageService messages,TitleDefinition definition) {
-        if (definition.isAlwaysUnlocked()) {
-            return messages.get("menu.requirement-always");
-        }
-        Map<String,Object> values = new LinkedHashMap<String,Object>();
-        values.put("group",definition.getGroup());
-        values.put("permission",definition.getPermission());
-        if (definition.hasGroup() && definition.hasPermission()) {
-            return messages.get("menu.requirement-group-or-permission",values);
-        }
-        if (definition.hasGroup()) {
-            return messages.get("menu.requirement-group",values);
-        }
-        if (definition.hasPermission()) {
-            return messages.get("menu.requirement-permission",values);
-        }
-        return messages.get("menu.requirement-none");
-    }
-
-    private List<String> formatList(MessageService messages,List<String> templates,
-                                    Map<String,Object> placeholders) {
-        List<String> result = new ArrayList<String>(templates.size());
-        for (String template : templates) {
-            String line = template == null ? "" : template;
-            for (Map.Entry<String,Object> entry : placeholders.entrySet()) {
-                line = line.replace("{" + entry.getKey() + "}",
-                        entry.getValue() == null ? "" : String.valueOf(entry.getValue()));
+            Class<?> apiClass = Class.forName(MENU_API_CLASS,true,
+                    menuPlugin.getClass().getClassLoader());
+            Object menuApi = Bukkit.getServicesManager().load(apiClass);
+            if (menuApi == null) {
+                warn("MoBoxGame-Menu 未安装或未启用，头衔菜单功能已禁用；头衔命令/API 仍可使用");
+                return null;
             }
-            result.add(ColorCode.translate(line));
+            Class<?> adapterClass = Class.forName(MENU_ADAPTER_CLASS);
+            Constructor<?> constructor = adapterClass.getConstructor(
+                    MoBoxGameTitle.class,TitleMenuView.class,apiClass);
+            Object adapter = constructor.newInstance(plugin,view,menuApi);
+            return adapter instanceof TitleMenuHandle ? (TitleMenuHandle) adapter : null;
+        } catch (ClassNotFoundException e) {
+            warn("未找到 MoBoxGame-Menu API，头衔菜单功能已禁用；头衔命令/API 仍可使用");
+            return null;
+        } catch (Exception e) {
+            error("MoBoxGame-Menu 适配初始化失败，头衔菜单功能已禁用",e);
+            return null;
         }
-        return result;
+    }
+
+    private void warnUnavailable() {
+        if (warnedUnavailable) {
+            return;
+        }
+        warnedUnavailable = true;
+        warn("玩家请求打开头衔菜单，但 MoBoxGame-Menu 不可用；已返回提示并保持头衔 API 可用");
+    }
+
+    private void warn(String message) {
+        LibLogger logger = plugin == null ? null : plugin.getLibLogger();
+        if (logger != null) {
+            logger.warn(message);
+        } else if (plugin != null) {
+            plugin.getLogger().warning(message);
+        }
+    }
+
+    private void error(String message,Throwable throwable) {
+        LibLogger logger = plugin == null ? null : plugin.getLibLogger();
+        if (logger != null) {
+            logger.error(message,throwable);
+        } else if (plugin != null) {
+            plugin.getLogger().log(java.util.logging.Level.SEVERE,message,throwable);
+        }
     }
 }

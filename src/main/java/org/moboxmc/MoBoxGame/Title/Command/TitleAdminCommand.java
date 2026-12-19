@@ -98,6 +98,10 @@ public final class TitleAdminCommand implements CommandExecutor, TabCompleter {
                 plugin.isPlaceholderApiRegistered(),messages));
         values.put("tab",integrationStatus(service.getSettings().isTabEnabled(),
                 plugin.isTabRegistered(),messages));
+        values.put("menu",plugin.isMenuAvailable()
+                ? messages.get("admin.integration-connected")
+                : messages.get(Bukkit.getPluginManager().getPlugin("MoBoxGame-Menu") == null
+                        ? "admin.integration-missing" : "admin.integration-unavailable"));
         values.put("particles",featureStatus(service.getSettings().isParticlesEnabled(),messages));
         values.put("buffs",featureStatus(service.getSettings().isBuffsEnabled(),messages));
         values.put("default_title",service.getSettings().getCatalog().getDefaultTitle().getDisplayName());

@@ -32,10 +32,11 @@ public class TitleResourceTest {
 
         assertEquals("MoBoxGame-Title",plugin.getString("name",""));
         assertEquals("org.moboxmc.MoBoxGame.Title.MoBoxGameTitle",plugin.getString("main",""));
-        assertEquals("0.3.0",plugin.getString("version",""));
+        assertEquals("0.4.0",plugin.getString("version",""));
         assertTrue(plugin.getStringList("depend").contains("MoBoxGame-Lib"));
         assertTrue(plugin.getStringList("softdepend").contains("LuckPerms"));
         assertTrue(plugin.getStringList("softdepend").contains("PlaceholderAPI"));
+        assertTrue(plugin.getStringList("softdepend").contains("MoBoxGame-Menu"));
         assertTrue(plugin.getStringList("softdepend").contains("MoBoxGame-Tab"));
         assertTrue(plugin.getStringList("commands.titles.aliases").contains("title"));
         assertTrue(plugin.getStringList("commands.titleadmin.aliases").contains("titlesadmin"));
@@ -65,6 +66,8 @@ public class TitleResourceTest {
         assertTrue(messages.contains("admin.status"));
         assertTrue(messages.contains("admin.feature-enabled"));
         assertTrue(messages.contains("admin.reload-warnings"));
+        assertTrue(messages.contains("menu.unavailable"));
+        assertTrue(messages.contains("menu.page-lore"));
     }
 
     @Test

@@ -27,7 +27,6 @@ import org.moboxmc.MoBoxGame.Title.Integration.LuckPermsHook;
 import org.moboxmc.MoBoxGame.Title.Integration.PlaceholderApiHook;
 import org.moboxmc.MoBoxGame.Title.Integration.TabPlaceholderHook;
 import org.moboxmc.MoBoxGame.Title.Listener.PlayerConnectionListener;
-import org.moboxmc.MoBoxGame.Title.Listener.TitleMenuListener;
 import org.moboxmc.MoBoxGame.Title.Menu.TitleMenuService;
 import org.moboxmc.MoBoxGame.Title.Service.TitleServiceImpl;
 
@@ -87,12 +86,12 @@ public final class MoBoxGameTitle extends JavaPlugin {
             }
 
             titleService = new TitleServiceImpl(this,settings,messages,database,repository,luckPerms);
-            menuService = new TitleMenuService(titleService);
+            menuService = new TitleMenuService(this,titleService);
+            menuService.initialize();
             registerCommand("titles",new TitlesCommand(this),new TitlesCommand(this));
             TitleAdminCommand adminCommand = new TitleAdminCommand(this);
             registerCommand("titleadmin",adminCommand,adminCommand);
             getServer().getPluginManager().registerEvents(new PlayerConnectionListener(this),this);
-            getServer().getPluginManager().registerEvents(new TitleMenuListener(titleService,menuService),this);
             getServer().getServicesManager().register(TitleApi.class,titleService,this,ServicePriority.Normal);
             registerPlaceholderApi();
             registerTabPlaceholder();
@@ -101,6 +100,7 @@ public final class MoBoxGameTitle extends JavaPlugin {
             logger.info("MoBoxGame-Title 已启用，API " + TitleApi.API_VERSION
                     + "，头衔=" + settings.getCatalog().asList().size()
                     + "，默认=" + settings.getCatalog().getDefaultTitleId()
+                    + "，menu=" + (menuService.isAvailable() ? "enabled" : "disabled")
                     + "，server-id=" + lib.getServerId());
         } catch (Exception e) {
             getLogger().log(Level.SEVERE,"MoBoxGame-Title 初始化失败",e);
@@ -113,6 +113,10 @@ public final class MoBoxGameTitle extends JavaPlugin {
         shuttingDown = true;
         stopTabPlaceholder();
         stopPlaceholderApi();
+        if (menuService != null) {
+            menuService.shutdown();
+            menuService = null;
+        }
         if (titleService != null) {
             getServer().getServicesManager().unregister(TitleApi.class,titleService);
             titleService.shutdown();
@@ -123,7 +127,6 @@ public final class MoBoxGameTitle extends JavaPlugin {
             database = null;
         }
         repository = null;
-        menuService = null;
         configService = null;
         resourceService = null;
         lib = null;
@@ -148,6 +151,7 @@ public final class MoBoxGameTitle extends JavaPlugin {
         this.settings = newSettings;
         this.messages = newMessages;
         titleService.reload(newSettings,newMessages);
+        menuService.reload();
         reconcileOptionalIntegrations();
         logger.info("MoBoxGame-Title 配置与消息已重新加载");
     }
@@ -330,6 +334,10 @@ public final class MoBoxGameTitle extends JavaPlugin {
 
     public boolean isTabRegistered() {
         return tabPlaceholderHook != null && tabPlaceholderHook.isRegistered();
+    }
+
+    public boolean isMenuAvailable() {
+        return menuService != null && menuService.isAvailable();
     }
 
     public boolean isShuttingDown() {
